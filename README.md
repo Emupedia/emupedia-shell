@@ -1,5 +1,16 @@
 # Emupedia Shell (EmuShell)
 
+> [!IMPORTANT]
+> ## 🤖 Slopcoded with AI, from start to finish
+>
+> **EmuShell was made with AI, from the first line to the last.** The page and its menus, the renderers, the ports of the pixel-art scalers, the keyboard, mouse and
+> touch input, the tools and every word of this documentation were written by an AI (Claude, through Claude Code), with a human giving the directions and trying out
+> the results. It was **slopcoded**: it was not written by hand and has not had a human code review. It works in the checks it was given, in the game it was taken
+> from, but read it with that in mind.
+>
+> **Not AI work:** the algorithms the scalers are ports of (their authors are in [`native/scalers/NOTICE.md`](native/scalers/NOTICE.md)),
+> `tools/cleanedge-original.glsl`, nipplejs (`web/vendor/`), the key drawings (`web/keys/`, see [Licence](#licence)) and the Emupedia logo.
+
 EmuShell is the page around a recompiled game: the picture with its scalers and renderers, the game bar and its settings, keyboard, mouse and touch input. A game
 adds it as a git submodule, gives it its own menu rows, texts and data, and keeps only what is its own. First user:
 [emupedia-game-raptor](https://github.com/Emupedia/emupedia-game-raptor) (Raptor: Call of the Shadows).
