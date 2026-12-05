@@ -26,7 +26,7 @@ enum {
     SC_CLEANEDGE,   /* cleanEdge by torcado (MIT): clean diagonals and 2:1 slopes, 2x here */
     SC_HQ3X,        /* hq3x (Maxim Stepin), 3x */
     SC_HQ4X,        /* hq4x (Maxim Stepin), 4x */
-    /* 17 to 21 are the numbers of the scalers that only exist as shaders (web/host.js) */
+    /* 17 to 21 are the numbers of the scalers that only exist as shaders (web/video.js) */
     SC_SCALE3X = 22, /* Scale3x / AdvMAME3x (Andrea Mazzoleni), 3x */
     SC_COUNT
 };
