@@ -1,0 +1,110 @@
+# Emupedia Shell (EmuShell)
+
+EmuShell is the page around a recompiled game: the picture with its scalers and renderers, the game bar and its settings, keyboard, mouse and touch input. A game
+adds it as a git submodule, gives it its own menu rows, texts and data, and keeps only what is its own. First user:
+[emupedia-game-raptor](https://github.com/Emupedia/emupedia-game-raptor) (Raptor: Call of the Shadows).
+
+Plain ES modules: nothing to build or bundle for the page.
+
+## What it does
+
+- **Picture:** a 320x200 paletted screen on a 2D canvas, WebGL, WebGL 2 or WebGPU; pixel-art scalers (MMPX, EPX, Scale3x, xBR, HQ2x/3x/4x, Eagle,
+  the 2xSaI family, cleanEdge, xBRZ, Super-xBR, ScaleFX, Depixelizing Pixel Art); scanlines and aperture grille; shapes, widescreen filler,
+  brightness, frame rate counter; lighter settings on a phone that cannot keep up.
+- **Game bar and settings:** capture mouse, widescreen, shape, volume, fullscreen; a settings panel with Game, Video, Sound, Controls, User
+  Interface, How to play and About; UI Scale, bar position, minimal bar; export and import of saves and settings; key and mouse button remapping.
+- **Input:** keyboard and mouse as a DOS PC gives them, pointer lock, and touch controls (virtual joystick, buttons, an on-screen keyboard).
+
+## Using it
+
+```sh
+git submodule add https://github.com/Emupedia/emupedia-shell.git shell
+```
+
+Serve the submodule's `web/` folder as `shell/` next to the game's page (copy it there when you pack the site). The page links the style sheet and has a
+`<main>`; the shell appends its stage to it:
+
+```html
+<link rel="stylesheet" href="shell/style.css">
+<main> <!-- the game's own loader, if it has one --> </main>
+<script type="module" src="host.js"></script>
+```
+
+```js
+import { createShell } from './shell/shell.js';
+
+const shell = createShell({ id: 'mygame', /* options below */ });
+// load the module and put the game's files into it, then:
+shell.show();
+shell.attach(module);                   // the picture and the input are the module's
+shell.sound.attach(audio);              // optional: { setVolume(0..1), setMuted(bool), unlock(), ctx }
+shell.start();
+module.callMain([]);
+// when it ends:
+shell.stop();
+shell.showEnd('Game ended', textTheGameLeft);
+```
+
+`shell` also has `el` (the stage's elements), `prefs` (`get`, `set` under the `id`), `store` (IndexedDB: `loadAll`, `put`, `remove`, `clear`), `log`,
+`toast`, `storageProblem(error)`, `bar.refresh()`, `video` and `running`.
+
+### Options of createShell
+
+| Option | What it is |
+|---|---|
+| `id` | Prefix of what the browser keeps: `localStorage` `<id>.name`, IndexedDB `<id>-wasm`, the export file `<id>-web-settings.json`. |
+| `stage` | `label` (of the picture), `model` (HTML of the game's own settings controls), `about` (its About block), `soundHint`, `storageHint`, `texts` (new titles and helps by element id, see `applyTexts` in `dom.js`). |
+| `picture` | `field: [left, width]`: the columns the sub-pixel scroll moves. |
+| `bar.menu` | `game` (`value`, `help`, `rows(d, ui)`), `views` (by name), `video(d, ui)`, `master` (props of the Master row), `sound(d, ui)`, `soundValue(ui)`, `option(select, option, ui)`, `after(select, d, ui)`, `top(d, ui)`, `howTo` (`keyboard(kit)`, `middle(kit)`, `more(kit)`), `icons` (row label to icon name). |
+| `bar.remap` | `keys`: `[[iniKey, label, scancode, help]]`; `mouse`: `{ buttons: [[iniKey, label, default]], actions: [[value, label, help]] }`. |
+| `bar.ini` | The game's INI file: `available()`, `text()`, `write(text)`. |
+| `bar.data` | Export and import: `available()`, `files()`, `importable(name)`, `read(entries)` giving `{ lines, later, parts, unusable }`, `apply(parts)`, `accept`, `edition()`. |
+| `bar.about` | `label`, `help`, `prepare(element)` of the game's About view. |
+| `bar.texts` | Wording that should speak of the game: see `TEXTS` in `bar.js`. |
+| `steering` | `current()` (`'0'` keyboard, `'1'` mouse), `set(value)` giving whether the running game changed at once. |
+| `touch` | `fire()` giving a scancode, `buttons` (at most two of `{ name, label, aria, key() }`), `label` of their group, `top: [x, y]` (the stick's full deflection). |
+| `forget` | `confirm` (the question), `clear()`. |
+
+A settings panel row is an object: `{ kind: 'go' | 'toggle' | 'action' | 'opt' | 'range' | 'info' | 'note' | 'grp' | 'sep', label, value, help, act }`.
+`ui` has the helpers the shell makes its own rows with (`selectRow`, `toggleRow`, `sliderRow`, `goRow`, `dataRows`, `restartRow`, `open`, `render`,
+`closePanel`, `arm`, `armed`, `disarm`, `sel`, `chosen`). A game says that something it shows has changed with a `refresh` event on its control.
+
+### What the module exports
+
+| Exports | Used for |
+|---|---|
+| `_wasm_get_fb`, `_wasm_get_pal` | The 320x200 8-bit screen and its 6-bit VGA palette. Required. |
+| `_wasm_key_event(scancode, down)`, `_wasm_pointer_event(relative, x, y, buttons)` | Set 1 scancodes; a 640x200 pointer, as the DOS mouse driver has it in mode 13h. Required. |
+| `_wasm_scale_input`, `_wasm_scale_run`, `_wasm_scale_factor`, `_sc_depixel_*` | The C scalers of `native/scalers/` (compile `scalers.c` and `depixel.c` into the module). Needed by the 2D canvas and Depixelizing. |
+| `_wasm_interp_enable`, `_subpixel`, `_follow`, `_render`, `_hud`, `_mask`, `_shift`, `_phase`, `_layer`, `_recover`, `_info` | Optional: pictures between the game's own steps, and the sub-pixel scroll. Without them those two settings are greyed out. |
+| `_wasm_touch_stick`, `_wasm_touch_playing`, `_wasm_touch_text` | Optional: the joystick, whether it is in use, whether a text field is active. |
+| `HEAPU8`, `stackSave`, `stackRestore` | Emscripten runtime methods the shell reads. |
+
+### Depixelizing in a worker
+
+```sh
+node tools/build-depixel.mjs --out=<folder>
+```
+
+Needs the Emscripten SDK (`EMSDK`, default `C:\emsdk`). Put the `depixel.js` it writes next to `depixel-worker.js` in the site (`shell/depixel.js`).
+Without it the Depixelizing choices run on the page's own thread.
+
+## Limits
+
+- The picture is 320x200: the scalers' sizes are fixed to it (`SC_MAXW`, `SC_MAXH` in C; `PICTURE_W`, `PICTURE_H` in the shaders).
+- Keys and the key names are those of a PC (set 1 scancodes).
+
+## Folders
+
+| Folder | Contents |
+|---|---|
+| `web/` | What the site serves: `shell.js` (entry), `dom.js` (the stage), `bar.js`, `video.js`, `input.js`, `touch.js`, `page.js`, the renderers and shaders, `style.css`, `keys/` (keyboard key drawings), `vendor/` (nipplejs, MIT). |
+| `native/scalers/` | The C scalers; `NOTICE.md` has their authors and licences. |
+| `tools/` | The depixelizer's build, the checks of the scalers and the generators of their tables. |
+
+## Licence
+
+GPL version 2 or later (`LICENSE`), as the code of several scalers requires; hq2x, hq3x and hq4x are LGPL (`native/scalers/NOTICE.md`,
+`native/scalers/COPYING.LGPLv3`). The keyboard key drawings (`web/keys/`) are from
+Kai Noack's [Free Keyboard Graphics and Key Icons for Screencasts](https://github.com/q2apro/keyboard-keys-speedflips) (speedflips, 2014, public domain), who cut them from
+[Computer keyboard US.svg](https://commons.wikimedia.org/wiki/File:Computer_keyboard_US.svg) on Wikimedia Commons (Incnis Mrsi, after Oona Räisänen's *Computer keyboard Danish layout*), public domain. The Emupedia logo is Emupedia's.
