@@ -15,6 +15,19 @@ EmuShell is the page around a recompiled game: the picture with its scalers and 
 adds it as a git submodule, gives it its own menu rows, texts and data, and keeps only what is its own. First user:
 [emupedia-game-raptor](https://github.com/Emupedia/emupedia-game-raptor) (Raptor: Call of the Shadows).
 
+**[Try it live](https://emupedia.net/emupedia-game-raptor/)**: Raptor's shareware episode runs in the browser, with nothing to install.
+
+![EmuShell's settings panel, open at Video, over a running mission](screenshots/settings.png)
+
+*The settings panel over a running game: renderer, frame rate, shape, scale, scaler, scanlines and brightness, each with its explanation. The game bar is
+along the bottom.*
+
+![EmuShell's touch controls on a phone](screenshots/touch.png)
+
+*On a phone: a virtual joystick wherever the thumb lands, Fire and the game's other buttons at the right, Esc and Pause at the left.*
+
+The pictures show Raptor: Call of the Shadows (shareware), a game by Cygnus Studios published by Apogee; its art is theirs and is not part of EmuShell.
+
 Plain ES modules: nothing to build or bundle for the page.
 
 ## What it does
@@ -112,6 +125,7 @@ Without it the Depixelizing choices run on the page's own thread.
 | `web/` | What the site serves: `shell.js` (entry), `dom.js` (the stage), `bar.js`, `video.js`, `input.js`, `touch.js`, `page.js`, the renderers and shaders, `style.css`, `keys/` (keyboard key drawings), `vendor/` (nipplejs, MIT). |
 | `native/scalers/` | The C scalers; `NOTICE.md` has their authors and licences. |
 | `tools/` | The depixelizer's build, the checks of the scalers and the generators of their tables. |
+| `screenshots/` | The pictures of this README. |
 
 ## Licence
 
