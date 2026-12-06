@@ -334,7 +334,7 @@
   <h3>Made for rotation: RotSprite and cleanEdge</h3>
   <p class="meta">2007 and 2022</p>
   <p><b>RotSprite</b> was posted by Xenowhirl on the Sonic Retro forum on 17 January 2007, to turn game sprites without blurring them. It enlarges a sprite eight times, in three doublings with something like Scale2x that looks for similar colours rather than equal ones, then shrinks and rotates it, choosing pixels instead of blending them. It is not in EmuShell.</p>
-  <p><b>cleanEdge</b>, by torcado (published 2022, MIT), is also made for rotating sprites without broken lines; it works as a plain scaler too, which is how EmuShell uses it.</p>
+  <p><b>cleanEdge</b>, by torcado (published 2022, MIT), is also made for rotating sprites without broken lines; it works as a plain scaler too, which is how EmuShell uses it. Lospec’s Pixel Art Rotator, a browser tool, offers exactly these two, RotSprite (credited to Xenowhirl, upscaling with Scale2x first) and cleanEdge, next to plain nearest-neighbour rotation, and says that none of them adds a colour.</p>
 </section>
 
 <section class="card palette-gray" id="plain">
@@ -345,12 +345,13 @@
 </div>
 
 <h2 id="missing">What EmuShell does not have</h2>
-<p>Gathered by going through libretro’s shader collection, ScummVM, DOSBox, AdvanceMAME, Snes9x, SameBoy and Wikipedia. It is not every scaler ever written, and presets and small variants are grouped. A year is that of the earliest trace found, or of the project’s repository for the newest. EmuShell is GPL 2 or later: MIT, 0BSD and GPL 2+ code fits as it is; GPL 3 code would mean using the whole under GPL 3; code with no stated licence cannot be copied without asking.</p>
+<p>Gathered by going through libretro’s shader collection, ScummVM, DOSBox, AdvanceMAME, Snes9x, SameBoy, Lospec’s Pixel Art Scaler and Wikipedia. It is not every scaler ever written, and presets and small variants are grouped. A year is that of the earliest trace found, or of the project’s repository for the newest. EmuShell is GPL 2 or later: MIT, 0BSD and GPL 2+ code fits as it is; GPL 3 code would mean using the whole under GPL 3; code with no stated licence cannot be copied without asking.</p>
 <h3>Made for pixel art</h3>
 <div class="scroll">
 <table>
 <thead><tr><th>Scaler</th><th>Year</th><th>By</th><th>What it does</th><th>Licence</th></tr></thead>
 <tbody>
+<tr><td>Marching squares</td><td>1987 for the method; its use on pixel art not dated</td><td>the contour method of William Lorensen and Harvey Cline (marching cubes, SIGGRAPH 1987) in its 2D form; as a scaler, Lospec’s Pixel Art Scaler</td><td>Traces the boundary of each region of one colour with a table of the 16 ways the four corners of a cell can fall, and cuts the stairs of that boundary along 45° lines; only the picture’s colours, any scale. Lospec’s code is minified and names no author for it.</td><td>none seen (Lospec’s code); the method is not a licensed work</td></tr>
 <tr><td>LQ2×, 3×, 4×</td><td>2003</td><td>AdvanceMAME, derived from Maxim Stepin’s hq3x</td><td>Compares the 8 neighbours for equality, not distance; cheaper than hqx. AdvanceMAME added lq2x and lq3x in September 2003 (0.74.0) and lq4x the same month, and removed the effect in version 3.1 (January 2017): its changelog says “It was not really used. The scale2x and scale2k were faster and better.” (hq stayed, and xbr had come in 2012 as “better than hq”).</td><td>GPL 2+</td></tr>
 <tr><td>Edge 2×, 3×</td><td>by 2004</td><td>Eric A. Welsh</td><td>Finds the direction of each edge before anti-aliasing it; slow, as its author’s notes say.</td><td>GPL 3+ as ScummVM ships it</td></tr>
 <tr><td>xSoft, ScaleHQ, xSaL, Scale2xPlus</td><td>2005 to 2016</td><td>guest(r)</td><td>A family of shader filters; Scale2xPlus is a form of Scale2x.</td><td>GPL</td></tr>
@@ -388,6 +389,7 @@
 <h3>Others, by kind</h3>
 <ul>
 <li><b>Sharp-pixel filters</b>, which keep square pixels and soften only their borders: AANN (jimbo1qaz and wareya), pixellate (Fes), bandlimit-pixel (Themaister), sharp-shimmerless (zadpos), Inigo Quilez’s improved texture interpolation, pixel_aa, box_filter_aa, smootheststep. EmuShell’s Sharp scaling is a simple one of this kind.</li>
+<li><b>Keeping a blending scaler on the picture’s palette:</b> Lospec’s Pixel Art Scaler, a browser tool with eleven choices (nearest neighbour, cleanEdge, Scale2x and 3x, Eagle, marching squares, hqx, xBR, 2xSaI, Super 2xSaI, SuperEagle and OmniScale), says of each whether it keeps the original colours or blends new ones, and has a switch, “Restrict output to original colors”, that puts the colours of the blending ones back on the picture’s own palette. EmuShell marks the same difference in the table above but has no such switch. The tool’s hqx is js-hqx, its xBR is joseprio’s xBRjs and its SaI scalers are daelsepara’s PixelFilterJS (MIT); every one of the other choices is on this page.</li>
 <li><b>Resampling filters</b> of general picture scaling: bicubic, Catmull-Rom, Mitchell–Netravali, B-spline, Hermite, Lanczos, the splines, Jinc. EmuShell has bilinear and the browser’s smoothing only.</li>
 <li><b>Looks, not scalers:</b> the TV, RGB and scan modes of DOSBox, ScummVM’s dot matrix, the NTSC signal filters in Snes9x, CRT shaders. EmuShell has scanlines and an aperture grille, and SameBoy’s CRT, Flat CRT, LCD and Monochrome LCD, together in its Effects menu, drawn on top of the scaler (they draw the screen one pixel of it at a time, and match SameBoy’s own shaders to one level of a colour).</li>
 </ul>
@@ -437,6 +439,10 @@
 <li><a href="https://web.archive.org/web/20051018114450/http://2xpm.freeservers.com/">2xPM home page (archived)</a>: Medina’s description; the earliest archived copy is of March 2005.</li>
 <li><a href="https://filthypants.blogspot.com/2012/03/xbr-vs-hqx-interpolation-filter.html">xBR and HQx comparison, March 2012</a>: SABR and where it came from.</li>
 <li><a href="https://sameboy.github.io/scaling/">SameBoy, scaling filters</a>: OmniScale; SameBoy’s releases date it to June 2016.</li>
+<li><a href="https://lospec.com/pixel-art-scaler/">Lospec, Pixel Art Scaler</a>: a browser tool with eleven scaling choices, each said to keep the colours or blend new ones, and a switch to restrict the output to the original colours; read on 6 December 2026.</li>
+<li><a href="https://lospec.com/pixel-art-rotator">Lospec, Pixel Art Rotator</a>: nearest, RotSprite and cleanEdge, none of which adds a colour.</li>
+<li><a href="https://github.com/daelsepara/PixelFilterJS">daelsepara, PixelFilterJS</a>: the source Lospec gives for 2xSaI, Super 2xSaI and SuperEagle; MIT, “Pixel Filtering/Scaling in AngularJS”.</li>
+<li><a href="https://en.wikipedia.org/wiki/Marching_squares">Wikipedia, Marching squares</a>: the contour algorithm, 2D relative of marching cubes (Lorensen and Cline, SIGGRAPH 1987, per Wikipedia’s marching cubes article).</li>
 <li><a href="https://github.com/LIJI32/SameBoy/tree/master/Shaders">SameBoy, Shaders/</a>: the twelve scaling shaders and four screen effects (EmuShell has all but HQ2x); the history of each file gives the dates above (commits 8d59bfc of 28 April 2016, 52afba2, 6f73ee0, 8733b87).</li>
 <li><a href="https://blog.pkh.me/p/19-butchering-hqx-scaling-filters.html">Butchering hqx scaling filters</a>: Clément Bœsch, 21 June 2014: how hqx was read out of its 12,201 lines of C; the article SameBoy’s HQ2x.fsh names as its source.</li>
 <li><a href="https://gist.github.com/singron/3161079">AdvMame2x shader program (gist)</a>: what SameBoy’s Scale2x.fsh says it is adapted from; the gist has no licence text.</li>
