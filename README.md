@@ -35,7 +35,7 @@ Plain ES modules: nothing to build or bundle for the page.
 - **Picture:** a 320x200 paletted screen on a 2D canvas, WebGL, WebGL 2 or WebGPU; pixel-art scalers (MMPX, EPX, Scale3x, xBR, HQ2x/3x/4x, Eagle,
   the 2xSaI family, cleanEdge, xBRZ, Super-xBR, ScaleFX, Depixelizing Pixel Art); scanlines and aperture grille; shapes, widescreen filler,
   brightness, frame rate counter; lighter settings on a phone that cannot keep up.
-  Where each scaler comes from, how they are related and what each does with the same picture: [`docs/scaler-family.html`](docs/scaler-family.html) (open it in a browser).
+  Where each scaler comes from, how they are related, what each does with the same picture and which ones EmuShell does not have: [`docs/scaler-family.html`](docs/scaler-family.html) (open it in a browser).
 - **Game bar and settings:** capture mouse, widescreen, shape, volume, fullscreen; a settings panel with Game, Video, Sound, Controls, User
   Interface, How to play and About; UI Scale, bar position, minimal bar; export and import of saves and settings; key and mouse button remapping.
 - **Input:** keyboard and mouse as a DOS PC gives them, pointer lock, and touch controls (virtual joystick, buttons, an on-screen keyboard).
@@ -127,7 +127,7 @@ Without it the Depixelizing choices run on the page's own thread.
 | `native/scalers/` | The C scalers; `NOTICE.md` has their authors and licences. |
 | `tools/` | The depixelizer's build, the checks of the scalers and the generators of their tables. |
 | `screenshots/` | The pictures of this README. |
-| `docs/` | `scaler-family.html`: the lineage and history of the scalers. |
+| `docs/` | `scaler-family.html`: the lineage and history of the scalers, and those EmuShell does not have. |
 
 ## Licence
 
