@@ -13,12 +13,13 @@ of 2.2; the result written with the power of 1 / 2.2) and counts the pixels that
 | `AAScale2x`, `AAScale4x` | *Anti-aliased Scale2x*, *Anti-aliased Scale4x* (`sbaa2x`, `sbaa4x`) |
 | `OmniScale` | *OmniScale* (`omniscale`) |
 | `OmniScaleLegacy`, `AAOmniScaleLegacy` | *OmniScale Legacy*, *Anti-aliased OmniScale Legacy* (`sblegacy`, `sbaalegacy`) |
-| `HQ2x` | *HQ2x, SameBoy's version* (`sbhq2x`); it is not the *HQ2x* of the page, which is hqx's |
+| `HQ2x` | *HQ2x, SameBoy's version* (`sbhq2x`); it is close to the *HQ2x* of the page (hqx's) but not the same: one weight of it is changed, and its colour test and its linear light are SameBoy's own |
+| `CRT`, `FlatCRT`, `LCD`, `MonoLCD` | *Effects*: *CRT*, *Flat CRT*, *LCD*, *Monochrome LCD* (`crt`, `flatcrt`, `lcd`, `monolcd`) |
 
-The screen effects of SameBoy (`CRT`, `FlatCRT`, `LCD`, `MonoLCD`) are not scalers and are not here. `MasterShader.metal` (the Metal version of the wrapper) is not here either.
+SameBoy's four screen effects are here too, for `__effectCheck`: `CRT`, `FlatCRT`, `LCD` and `MonoLCD` are not scalers (they draw the screen one pixel of it at a time) and are in the *Effects* dropdown of EmuShell (`web/effect-shaders.js`), each instead of the scaler and on top of it. `MasterShader.metal` (the Metal version of the wrapper) is not here.
 
 ```js
 await window.__sameboyCheck('webgl2', { sources: { Scale2x: '<text of Scale2x.fsh>' }, cases: [{ ours: 'epx', scale: 2, theirs: 'Scale2x' }] })
 ```
 
-(See the comment before `__sameboyCheck` in `tools/scaler-gpu-check.js`.)
+(See the comment before `__sameboyCheck` in `tools/scaler-gpu-check.js`; `__effectCheck`, before it, does the same for the four effects.)
