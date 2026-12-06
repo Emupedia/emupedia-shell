@@ -19,7 +19,7 @@ adds it as a git submodule, gives it its own menu rows, texts and data, and keep
 
 ![EmuShell's settings panel, open at Video, over a running mission](screenshots/settings.png)
 
-*The settings panel over a running game: renderer, frame rate, shape, scale, scaler, scanlines and brightness, each with its explanation. The game bar is
+*The settings panel over a running game: renderer, frame rate, shape, scale, scaler, scanlines, effects and brightness, each with its explanation. The game bar is
 along the bottom.*
 
 ![EmuShell's touch controls on a phone](screenshots/touch.png)
@@ -33,7 +33,8 @@ Plain ES modules: nothing to build or bundle for the page.
 ## What it does
 
 - **Picture:** a 320x200 paletted screen on a 2D canvas, WebGL, WebGL 2 or WebGPU; pixel-art scalers (MMPX, EPX, Scale3x, xBR, HQ2x/3x/4x, Eagle,
-  the 2xSaI family, cleanEdge, xBRZ, OmniScale and SameBoy's other scalers, Super-xBR, ScaleFX, Depixelizing Pixel Art); scanlines and aperture grille; shapes, widescreen filler,
+  the 2xSaI family, cleanEdge, xBRZ, OmniScale and SameBoy's other scalers, Super-xBR, ScaleFX, Depixelizing Pixel Art); scanlines and aperture grille; SameBoy's screen effects (CRT, Flat CRT, LCD, Monochrome LCD: instead of the scaler or on
+  top of it); shapes, widescreen filler,
   brightness, frame rate counter; lighter settings on a phone that cannot keep up.
   Where each scaler comes from, how they are related, what each does with the same picture and which ones EmuShell does not have: [`docs/scaler-family.html`](docs/scaler-family.html) (open it in a browser).
 - **Game bar and settings:** capture mouse, widescreen, shape, volume, fullscreen; a settings panel with Game, Video, Sound, Controls, User
