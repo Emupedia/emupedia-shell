@@ -13,7 +13,15 @@
 //
 // `await window.__scaleCheck('webgl2', { names: ['epx', 'xbrz'], scales: [3, 4, 6, 8] })` is the same for the scales above 2x (the Scale dropdown): see
 // the comment before it at the end of this file (it needs no C scaler: the cascade of runs is checked against the shader itself, cleanEdge against its
-// own shader at that factor).
+// own shader at that factor).  OmniScale, which has no C version either, is checked the same way against SameBoy's own shader:
+//
+//   await window.__scaleCheck('webgl2', { names: ['omniscale'], scales: [2, 3, 4, 6, 8], originalOmniscale: <the text of tools/omniscale-original.glsl> })
+//
+// The report then has, for every scale, how many pixels differ from the original (omni.differing), by more than one level in a channel (omni.over1; the
+// original and the page raise colours to a power with different rounding) and by how much at most, and how many of those lie off the middle lines of the
+// pixels (omni.offMiddle, and omni.offMiddleOver1 for those by more than one level: for an odd scale the middle of a pixel is exactly at the half, where
+// the original's own rounding decides which side it is on, so the pixels on the middle lines may differ by a lot and the others should not).
+// Pictures with transparency are left out: the original has none.
 //
 // __gpuCheck returns, for every scaler, how many pixels of how many differ from the C result on each kind of picture:
 //   game     frames of the game as they are on the screen now (a few, 700 ms apart)
@@ -114,6 +122,87 @@
   }
   const countDiff = (a, b) => { let n = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) n++; return n; };
 
+  // SameBoy's OmniScale (tools/omniscale-original.glsl) in the wrapper of its MasterShader.fsh: the picture read in linear light (to the power of 2.2),
+  // the result written with the power of 1 / 2.2, no frame blending.  The shader is told the place in the picture of the pixel it makes (the position
+  // is fragCoord / output size; SameBoy turns it upside down for its own orientation, which is not needed here) and the sizes; the result is K times
+  // the picture, 0xAABBGGRR pixels, row 0 first.
+  function makeOmniscaleRunner(source, K) {
+    const canvas = document.createElement('canvas');
+    canvas.width = W * K; canvas.height = H * K;
+    const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true, alpha: true, premultipliedAlpha: false });
+    if (!gl) throw new Error('no WebGL2 for the original shader');
+    const frag = `#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+uniform sampler2D image;
+uniform vec2 output_resolution;
+out vec4 frag_color;
+#define STATIC
+#define GAMMA (2.2)
+vec4 _texture(sampler2D t, vec2 pos) { return pow(texture(t, pos), vec4(GAMMA)); }
+vec4 texture_relative(sampler2D t, vec2 pos, vec2 offset) {
+  vec2 input_resolution = vec2(textureSize(t, 0));
+  return _texture(t, (floor(pos * input_resolution) + offset + vec2(0.5, 0.5)) / input_resolution);
+}
+${source}
+void main() {
+  vec2 position = gl_FragCoord.xy / output_resolution;
+  vec2 input_resolution = vec2(textureSize(image, 0));
+  frag_color = pow(scale(image, position, input_resolution, output_resolution), vec4(1.0 / GAMMA));
+}
+`;
+    const sh = (type, text) => {
+      const o = gl.createShader(type);
+      gl.shaderSource(o, text);
+      gl.compileShader(o);
+      if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o));
+      return o;
+    };
+    const prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, '#version 300 es\nin vec2 a;\nvoid main() { gl_Position = vec4(a, 0.0, 1.0); }\n'));
+    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, frag));
+    gl.bindAttribLocation(prog, 0, 'a');
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+    const vbo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, W, H);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    gl.useProgram(prog);
+    gl.uniform1i(gl.getUniformLocation(prog, 'image'), 0);
+    gl.uniform2f(gl.getUniformLocation(prog, 'output_resolution'), W * K, H * K);
+    return (px) => {
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(px.buffer, px.byteOffset, px.byteLength));
+      gl.viewport(0, 0, W * K, H * K);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      const raw = new Uint8Array(W * K * H * K * 4);
+      gl.readPixels(0, 0, W * K, H * K, gl.RGBA, gl.UNSIGNED_BYTE, raw);
+      return new Uint32Array(raw.buffer);
+    };
+  }
+  // how two results differ: pixels at all, pixels by more than one level in some channel, the largest difference, and how many of the differing ones are
+  // off the middle lines of their picture pixel (for an odd scale; for an even one every difference is off them)
+  function omniscaleDiff(a, b, K) {
+    const mid = K % 2 ? (K - 1) / 2 : -1, width = W * K;
+    let differing = 0, over1 = 0, max = 0, offMiddle = 0, offMiddleOver1 = 0;
+    for (let i = 0; i < a.length; i++) {
+      if (a[i] === b[i]) continue;
+      differing++;
+      let m = 0;
+      for (let sh = 0; sh < 32; sh += 8) m = Math.max(m, Math.abs(((a[i] >>> sh) & 255) - ((b[i] >>> sh) & 255)));
+      if (m > 1) over1++;
+      if (m > max) max = m;
+      if ((i % width) % K !== mid && Math.floor(i / width) % K !== mid) { offMiddle++; if (m > 1) offMiddleOver1++; }
+    }
+    return { differing, over1, max, offMiddle, offMiddleOver1 };
+  }
+
   window.__gpuCheck = async function gpuCheck(rendererName, { names = Object.keys(IDS), games = 6, seed = 1, originalGlsl = '' } = {}) {
     const raptor = window.__raptor, M = raptor.module;
     const rend = await raptor.makeRenderer(rendererName);
@@ -197,23 +286,30 @@
   //   hash      of every result, to compare between the renderers (the same on all three, give or take a level in a channel on WebGPU)
   //   await window.__scaleCheck('webgl2', { names: ['epx'], scales: [4, 8] })
   const fnv = (a) => { let h = 2166136261; for (let i = 0; i < a.length; i++) h = Math.imul(h ^ a[i], 16777619); return (h >>> 0).toString(16); };
-  window.__scaleCheck = async function scaleCheck(rendererName, { names = ['epx', 'xbrz', 'cleanedge'], scales = [3, 4, 6, 8], games = 2, seed = 1, originalGlsl = '' } = {}) {
+  window.__scaleCheck = async function scaleCheck(rendererName, { names = ['epx', 'xbrz', 'cleanedge'], scales = [3, 4, 6, 8], games = 2, seed = 1, originalGlsl = '', originalOmniscale = '' } = {}) {
     const raptor = window.__raptor;
     const rend = await raptor.makeRenderer(rendererName);
     if (!rend) return { error: `no ${rendererName} renderer here` };
-    const pics = [...(await gamePictures(games)), ...makePictures(rng(seed)).slice(0, 3)];
+    const made = makePictures(rng(seed));
+    const pics = [...(await gamePictures(games)), ...(originalOmniscale ? made.filter((p) => p.kind !== 'hud' && p.kind !== 'alpha') : made.slice(0, 3))];
     const report = {};
     for (const name of names) {
       for (const scale of scales) {
         const key = `${name}@${scale}`;
         const cell = report[key] = { pictures: 0, cascade: 0, original: 0, hashes: [] };
-        let originalRun = null;
+        let originalRun = null, omniscaleRun = null;
         for (const p of pics) {
           let out;
           try { out = await rend.scaleOnly(p.px, name, scale); } catch (e) { cell.error = String(e && e.message || e); break; }
           cell.pictures++;
           cell.size = `${out.length / (W * H * scale * scale)}`;
           cell.hashes.push(fnv(out));
+          if (name === 'omniscale' && originalOmniscale && p.kind !== 'hud' && p.kind !== 'alpha') {
+            omniscaleRun = omniscaleRun || makeOmniscaleRunner(originalOmniscale, scale);
+            const d = omniscaleDiff(out, omniscaleRun(p.px), scale);
+            const o = cell.omni || (cell.omni = { pictures: 0, pixels: 0, differing: 0, over1: 0, max: 0, offMiddle: 0, offMiddleOver1: 0 });
+            o.pictures++; o.pixels += out.length; o.differing += d.differing; o.over1 += d.over1; o.offMiddle += d.offMiddle; o.offMiddleOver1 += d.offMiddleOver1; o.max = Math.max(o.max, d.max);
+          }
           if (name === 'cleanedge' && originalGlsl) {
             originalRun = originalRun || makeOriginalRunner(originalGlsl, scale);
             const ref = originalRun(p.px);
@@ -229,7 +325,7 @@
     }
     // the cascade: 4x = 2x of the 2x result, 8x = 2x of the 4x result (for the scalers that make 2x)
     for (const name of names) {
-      if (['xbrz', 'cleanedge'].includes(name)) continue;
+      if (['xbrz', 'cleanedge', 'omniscale'].includes(name)) continue;
       for (const p of pics) {
         const r2 = await rend.scaleOnly(p.px, name, 2);
         const r4 = await rend.scaleOnly(p.px, name, 4);

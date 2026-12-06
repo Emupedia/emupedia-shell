@@ -9,7 +9,7 @@
 > from, but read it with that in mind.
 >
 > **Not AI work:** the algorithms the scalers are ports of (their authors are in [`native/scalers/NOTICE.md`](native/scalers/NOTICE.md)),
-> `tools/cleanedge-original.glsl`, nipplejs (`web/vendor/`), the key drawings (`web/keys/`, see [Licence](#licence)) and the Emupedia logo.
+> `tools/cleanedge-original.glsl`, `tools/omniscale-original.glsl`, nipplejs (`web/vendor/`), the key drawings (`web/keys/`, see [Licence](#licence)) and the Emupedia logo.
 
 EmuShell is the page around a recompiled game: the picture with its scalers and renderers, the game bar and its settings, keyboard, mouse and touch input. A game
 adds it as a git submodule, gives it its own menu rows, texts and data, and keeps only what is its own. First user:
@@ -33,7 +33,7 @@ Plain ES modules: nothing to build or bundle for the page.
 ## What it does
 
 - **Picture:** a 320x200 paletted screen on a 2D canvas, WebGL, WebGL 2 or WebGPU; pixel-art scalers (MMPX, EPX, Scale3x, xBR, HQ2x/3x/4x, Eagle,
-  the 2xSaI family, cleanEdge, xBRZ, Super-xBR, ScaleFX, Depixelizing Pixel Art); scanlines and aperture grille; shapes, widescreen filler,
+  the 2xSaI family, cleanEdge, xBRZ, OmniScale, Super-xBR, ScaleFX, Depixelizing Pixel Art); scanlines and aperture grille; shapes, widescreen filler,
   brightness, frame rate counter; lighter settings on a phone that cannot keep up.
   Where each scaler comes from, how they are related, what each does with the same picture and which ones EmuShell does not have: [`docs/scaler-family.html`](docs/scaler-family.html) (open it in a browser).
 - **Game bar and settings:** capture mouse, widescreen, shape, volume, fullscreen; a settings panel with Game, Video, Sound, Controls, User
