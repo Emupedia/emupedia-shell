@@ -350,6 +350,115 @@ void main() {
     return report;
   };
 
+  // One of SameBoy's screen effects (tools/sameboy/CRT.fsh, FlatCRT.fsh, LCD.fsh, MonoLCD.fsh, unchanged but for one thing: GLSL ES 3.00 does not take `1 / x` for a float,
+  // which CRT.fsh has once) in the wrapper of its MasterShader.fsh, on a picture of inW x inH pixels, for a screen of outW x outH: the result as 0xAABBGGRR pixels, top row first.
+  function makeSameboyEffectRunner(source, inW, inH, outW, outH) {
+    const canvas = document.createElement('canvas');
+    canvas.width = outW; canvas.height = outH;
+    const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true, alpha: true, premultipliedAlpha: false });
+    if (!gl) throw new Error('no WebGL2 for the original shader');
+    const frag = `#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler2D;
+uniform sampler2D image;
+uniform vec2 output_resolution;
+out vec4 frag_color;
+#define equal(x, y) ((x) == (y))
+#define inequal(x, y) ((x) != (y))
+#define STATIC
+#define GAMMA (2.2)
+vec4 _texture(sampler2D t, vec2 pos) { return pow(texture(t, pos), vec4(GAMMA)); }
+vec4 texture_relative(sampler2D t, vec2 pos, vec2 offset) {
+  vec2 input_resolution = vec2(textureSize(t, 0));
+  return _texture(t, (floor(pos * input_resolution) + offset + vec2(0.5, 0.5)) / input_resolution);
+}
+#define texture _texture
+${source.replace('float y_multiplier = 1 / y_curve;', 'float y_multiplier = 1.0 / y_curve;')}
+void main() {
+  vec2 position = gl_FragCoord.xy / output_resolution;
+  position.y = 1.0 - position.y;
+  vec2 input_resolution = vec2(textureSize(image, 0));
+  frag_color = pow(scale(image, position, input_resolution, output_resolution), vec4(1.0 / GAMMA));
+}
+`;
+    const sh = (type, text) => {
+      const o = gl.createShader(type);
+      gl.shaderSource(o, text);
+      gl.compileShader(o);
+      if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o));
+      return o;
+    };
+    const prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, '#version 300 es\nin vec2 a;\nvoid main() { gl_Position = vec4(a, 0.0, 1.0); }\n'));
+    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, frag));
+    gl.bindAttribLocation(prog, 0, 'a');
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+    const vbo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, inW, inH);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    gl.useProgram(prog);
+    gl.uniform1i(gl.getUniformLocation(prog, 'image'), 0);
+    gl.uniform2f(gl.getUniformLocation(prog, 'output_resolution'), outW, outH);
+    const run = (px) => {
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, inW, inH, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(px.buffer, px.byteOffset, px.byteLength));
+      gl.viewport(0, 0, outW, outH);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      const raw = new Uint8Array(outW * outH * 4);
+      gl.readPixels(0, 0, outW, outH, gl.RGBA, gl.UNSIGNED_BYTE, raw);
+      const bottomUp = new Uint32Array(raw.buffer), out = new Uint32Array(outW * outH);
+      for (let y = 0; y < outH; y++) out.set(bottomUp.subarray((outH - 1 - y) * outW, (outH - y) * outW), y * outW);
+      for (let i = 0; i < out.length; i++) out[i] |= 0xff000000;                 // (the CRTs scale the alpha at the edge of the screen too; the page's screen is opaque: the colours are compared)
+      return out;
+    };
+    run.dispose = () => { const lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext(); };
+    return run;
+  }
+
+  // The effects of EmuShell against SameBoy's own shaders (the text of tools/sameboy/*.fsh in `sources`, by name: CRT, FlatCRT, LCD, MonoLCD).  Each of `cases` is
+  // { effect: 'crt' | 'flatcrt' | 'lcd' | 'monolcd', ow, oh, scaler?, scale? }: the renderer draws the 320x200 picture through the effect at ow x oh pixels (instead of a
+  // scaler: SameBoy's own way), or, with a scaler and its scale, the scaler's result (on top of it: the effect then sees 320*scale x 200*scale cells), and SameBoy's shader
+  // is run on the same picture (or the scaler's result) at that size.  The report says, per kind of picture, how many pixels differ, by more than one level, and by how
+  // much at most; the 4 pixels along the edge of the CRT's corners are where a derivative (fwidth) is taken, and may differ by the card's own arithmetic.
+  //   await window.__effectCheck('webgl2', { sources: { LCD: <text> }, cases: [{ effect: 'lcd', ow: 1280, oh: 800 }] })
+  window.__effectCheck = async function effectCheck(rendererName, { sources, cases, games = 2, seed = 1 } = {}) {
+    const raptor = window.__raptor;
+    const rend = await raptor.makeRenderer(rendererName);
+    if (!rend) return { error: `no ${rendererName} renderer here` };
+    const FILE = { crt: 'CRT', flatcrt: 'FlatCRT', lcd: 'LCD', monolcd: 'MonoLCD' };
+    const pics = [...(await gamePictures(games)), ...makePictures(rng(seed)).filter((p) => p.kind === 'blocks' || p.kind === 'noise')];
+    const report = {};
+    for (const c of cases) {
+      const label = `${c.effect}${c.scaler ? ` on ${c.scaler}@${c.scale}` : ''} ${c.ow}x${c.oh}`;
+      const k = c.scaler ? c.scale : 1, lw = W * k, lh = H * k;
+      const row = {};
+      let theirs;
+      try { theirs = makeSameboyEffectRunner(sources[FILE[c.effect]], lw, lh, c.ow, c.oh); } catch (e) { report[label] = { error: String(e && e.message || e) }; continue; }
+      for (const p of pics) {
+        let mine;
+        try {
+          rend.setPicture(p.px);
+          rend.draw({ cw: lw, ch: lh, algo: c.scaler || '', scale: c.scaler ? c.scale : 0, top: 'src', smooth: false, draws: [{ mode: 0, tex: 'pic', dst: [0, 0, lw, lh], src: [0, 0, 1, 1] }], effect: { name: c.effect, lw, lh, ow: c.ow, oh: c.oh } });
+          mine = await rend.readCanvas();
+        } catch (e) { row.error = String(e && e.message || e); break; }
+        const input = c.scaler ? await rend.scaleOnly(p.px, c.scaler, c.scale) : p.px;
+        const d = diffStats(mine, theirs(input), 2);
+        const cell = row[p.kind] || (row[p.kind] = { pictures: 0, pixels: 0, differing: 0, over1: 0, max: 0 });
+        cell.pictures++; if (d.first && !cell.first) cell.first = d.first; cell.pixels += mine.length; cell.differing += d.differing; cell.over1 += d.over1; cell.max = Math.max(cell.max, d.max);
+      }
+      report[label] = row;
+      theirs.dispose();
+    }
+    return report;
+  };
+
   // All of SameBoy's scalers against EmuShell's: every one of `cases` makes the result of EmuShell's scaler `ours` (on this renderer, at `scale`) and that of
   // SameBoy's own shader `theirs` (the text of tools/sameboy/<theirs>.fsh in `sources`, run unchanged in WebGL 2 in the wrapper of its MasterShader.fsh) for
   // the same pictures, and counts the pixels that differ.  `ours` may be left out for a case that only runs SameBoy's shader (the counts are then of it
