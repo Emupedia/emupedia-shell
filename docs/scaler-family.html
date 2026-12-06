@@ -19,6 +19,7 @@
   main { max-width: 1040px; margin: 0 auto; padding: 32px 20px 64px; }
   h1 { margin: 0 0 6px; font-size: 26px; line-height: 1.25; font-weight: 600; }
   h2 { margin: 44px 0 12px; font-size: 20px; font-weight: 600; scroll-margin-top: 12px; }
+  h3 { margin: 24px 0 6px; font-size: 16px; font-weight: 600; }
   p { margin: 8px 0; }
   a { color: var(--link); }
   ul { margin: 6px 0; padding-left: 1.2em; }
@@ -87,7 +88,7 @@
 
 <h1>The pixel-art scalers of EmuShell, and where they come from</h1>
 <p class="lead">Ways of making a 320×200 picture larger without just repeating its pixels: how they are related, what each does with the same little picture, and what EmuShell’s port of each was made from. Read on 5 December 2026.</p>
-<p class="small">On this page: <a href="#lineage">the lineage</a> · <a href="#samples">the same picture through each</a> · <a href="#glance">at a glance</a> · <a href="#history">the histories</a> · <a href="#ports">the ports and their checks</a> · <a href="#sources">how this was worked out</a></p>
+<p class="small">On this page: <a href="#lineage">the lineage</a> · <a href="#samples">the same picture through each</a> · <a href="#glance">at a glance</a> · <a href="#history">the histories</a> · <a href="#missing">what it does not have</a> · <a href="#ports">the ports and their checks</a> · <a href="#sources">how this was worked out</a></p>
 
 <div class="ai"><b>Slopcoded with AI.</b> This page, like EmuShell itself, was written by an AI (Claude, through Claude Code) from the sources listed at the end, with a human giving the directions. Check anything that matters against them.</div>
 
@@ -96,11 +97,13 @@
 <figure>
 <p class="only-small">The chart is wider than the screen: scroll it sideways.</p>
 <div class="scroll">
-<svg viewBox="0 0 1214 1098" role="img" aria-labelledby="chart-title chart-desc">
-<title id="chart-title">Lineage of the pixel-art scalers, 1980 to 2026</title>
-<desc id="chart-desc">Neighbour rules: EPX (about 1992), then Scale2x and Scale3x (2001), which give EPX's result and were found independently; MMPX (2021) starts from EPX's corner test. Eagle (1998) inspired the 2xSaI family (1999 to 2001). hq2x, hq3x and hq4x (2003) match patterns of neighbours, as xBR (2011) does after them. RotSprite (2007) enlarges with something like Scale2x before it rotates. xBR led to xBRZ (2012) and Super-xBR (2015). ScaleFX (2016) improves on Scale3x; ScaleFX-Hybrid adds reverse anti-aliasing (2012). Depixelizing Pixel Art (2011) went to a GPU version, then (2026) depixel-js, then EmuShell's depixel.c. cleanEdge (2022) is made for rotating sprites.</desc>
+<svg viewBox="0 -144 1214 1242" role="img" aria-labelledby="chart-title chart-desc">
+<title id="chart-title">Lineage of the pixel-art scalers, 1971 to 2026</title>
+<desc id="chart-desc">Before software: patents of Mullard (1971) and the BBC (1974) round the characters of television screens, and one of Xerox (1981) looks up neighbour patterns for printing. Neighbour rules: EPX (about 1992), then Scale2x and Scale3x (2001), which give EPX's result and were found independently; MMPX (2021) starts from EPX's corner test. Eagle (1998) inspired the 2xSaI family (1999 to 2001). hq2x, hq3x and hq4x (2003) match patterns of neighbours, as xBR (2011) does after them. RotSprite (2007) enlarges with something like Scale2x before it rotates. xBR led to xBRZ (2012) and Super-xBR (2015). ScaleFX (2016) improves on Scale3x; ScaleFX-Hybrid adds reverse anti-aliasing (2012). Depixelizing Pixel Art (2011) went to a GPU version, then (2026) depixel-js, then EmuShell's depixel.c. cleanEdge (2022) is made for rotating sprites.</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
-<g class="year"><text x="8" y="46" dominant-baseline="central">1980</text><path d="M72 14H1206"/></g>
+<g class="year"><text x="8" y="-98" dominant-baseline="central">1971</text><path d="M72 -130H1206"/></g>
+<g class="year"><text x="8" y="-26" dominant-baseline="central">1974</text><path d="M72 -58H1206"/></g>
+<g class="year"><text x="8" y="46" dominant-baseline="central">1980–81</text><path d="M72 14H1206"/></g>
 <g class="year"><text x="8" y="118" dominant-baseline="central">1992</text><path d="M72 86H1206"/></g>
 <g class="year"><text x="8" y="190" dominant-baseline="central">1998</text><path d="M72 158H1206"/></g>
 <g class="year"><text x="8" y="262" dominant-baseline="central">1999–2001</text><path d="M72 230H1206"/></g>
@@ -133,6 +136,9 @@
 <path class="edge" d="M950 516V606" marker-end="url(#arrow)"/>
 <path class="edge" d="M950 660V910" marker-end="url(#arrow)"/>
 <path class="edge" d="M950 964V982" marker-end="url(#arrow)"/>
+<a class="node outside palette-gray" href="#before"><rect x="75" y="-124" width="150" height="52" rx="8"/><text class="t" x="150" y="-105" text-anchor="middle" dominant-baseline="central">Rounding, 3×3</text><text class="ts" x="150" y="-87" text-anchor="middle" dominant-baseline="central">Mullard patent</text></a>
+<a class="node outside palette-gray" href="#before"><rect x="75" y="-52" width="150" height="52" rx="8"/><text class="t" x="150" y="-33" text-anchor="middle" dominant-baseline="central">Quarter dots</text><text class="ts" x="150" y="-15" text-anchor="middle" dominant-baseline="central">BBC patent</text></a>
+<a class="node outside palette-gray" href="#before"><rect x="235" y="20" width="150" height="52" rx="8"/><text class="t" x="310" y="39" text-anchor="middle" dominant-baseline="central">Pattern table</text><text class="ts" x="310" y="57" text-anchor="middle" dominant-baseline="central">Xerox patent, 1981</text></a>
 <a class="node outside palette-gray" href="#before"><rect x="75" y="20" width="150" height="52" rx="8"/><text class="t" x="150" y="39" text-anchor="middle" dominant-baseline="central">SAA5050</text><text class="ts" x="150" y="57" text-anchor="middle" dominant-baseline="central">teletext chip smoothing</text></a>
 <a class="node you palette-teal" href="#rules"><rect x="75" y="92" width="150" height="52" rx="8"/><text class="t" x="150" y="111" text-anchor="middle" dominant-baseline="central">EPX</text><text class="ts" x="150" y="129" text-anchor="middle" dominant-baseline="central">Eric Johnston, LucasArts</text></a>
 <a class="node you palette-teal" href="#rules"><rect x="75" y="236" width="150" height="52" rx="8"/><text class="t" x="150" y="255" text-anchor="middle" dominant-baseline="central">Scale2x · Scale3x</text><text class="ts" x="150" y="273" text-anchor="middle" dominant-baseline="central">Andrea Mazzoleni</text></a>
@@ -224,8 +230,16 @@
 <div class="cards">
 <section class="card palette-gray" id="before">
   <h3>Before emulators</h3>
-  <p class="meta">Mullard SAA5050, 1980</p>
-  <p>The teletext character generator chip smoothed the diagonals of its 5×9 letters into 10×18 ones as it drew them, for one-colour data. Nothing records a scaler being taken from it; it is here as the earliest example of the idea that follows.</p>
+  <p class="meta">Mullard, the BBC, Xerox, Philips and Hewlett-Packard, 1971 to 1988</p>
+  <p>The problem is older than emulators: characters drawn as dots look jagged when shown larger or finer. These answers were built into hardware, mostly for two colours. Nothing found says that any later scaler took from them. The years are those of filing.</p>
+  <ul>
+  <li><b>1971</b>, Mullard (<a href="https://patents.google.com/patent/GB1343298A/en">British patent 1,343,298</a>): on a television display, chosen dots are lengthened to round a character off, as a window of nine elements decides: the 3×3 neighbourhood that most scalers here start from.</li>
+  <li><b>1974</b>, the BBC, Alan Roberts (<a href="https://patents.google.com/patent/US3969716A/en">US 3,969,716</a>): quarter dots are added in the angles of diagonal strokes on an interlaced picture, the corners that EPX and Eagle later filled.</li>
+  <li><b>1980</b>, the Mullard SAA5050 teletext chip smoothed the diagonals of its 5×9 letters into 10×18 ones as it drew them.</li>
+  <li><b>1981</b>, Xerox, Walsh and Halpert (<a href="https://patents.google.com/patent/US4437122A/en">US 4,437,122</a>): the eight neighbours of each dot are looked up in a table of patterns, which gives 3×3 finer dots for a printer: the shape of Scale3x and hq3x.</li>
+  <li><b>1986</b>, Philips, David G. Clark (<a href="https://patents.google.com/patent/US4796016A/en">US 4,796,016</a>): rounding for colour graphics, by splitting the colours into a “high” and a “low” group and rounding one against the other.</li>
+  <li><b>1988</b>, Hewlett-Packard, Charles Tung (<a href="https://patents.google.com/patent/US4847641A/en">US 4,847,641</a>): a laser printer compares a window around each dot with patterns and adjusts the dot.</li>
+  </ul>
 </section>
 
 <section class="card palette-teal" id="rules">
@@ -285,6 +299,56 @@
 </section>
 </div>
 
+<h2 id="missing">What EmuShell does not have</h2>
+<p>Gathered by going through libretro’s shader collection, ScummVM, DOSBox, AdvanceMAME, Snes9x, SameBoy and Wikipedia. It is not every scaler ever written, and presets and small variants are grouped. A year is that of the earliest trace found, or of the project’s repository for the newest. EmuShell is GPL 2 or later: MIT, 0BSD and GPL 2+ code fits as it is; GPL 3 code would mean using the whole under GPL 3; code with no stated licence cannot be copied without asking.</p>
+<h3>Made for pixel art</h3>
+<div class="scroll">
+<table>
+<thead><tr><th>Scaler</th><th>Year</th><th>By</th><th>What it does</th><th>Licence</th></tr></thead>
+<tbody>
+<tr><td>LQ2×, 3×, 4×</td><td>2003</td><td>AdvanceMAME, derived from Maxim Stepin’s hq3x</td><td>Compares the 8 neighbours for equality, not distance; cheaper than hqx. AdvanceMAME dropped it in 2017.</td><td>GPL 2+</td></tr>
+<tr><td>Edge 2×, 3×</td><td>by 2004</td><td>Eric A. Welsh</td><td>Finds the direction of each edge before anti-aliasing it; slow, as its author’s notes say.</td><td>GPL 3+ as ScummVM ships it</td></tr>
+<tr><td>xSoft, ScaleHQ, xSaL, Scale2xPlus</td><td>2005 to 2016</td><td>guest(r)</td><td>A family of shader filters; Scale2xPlus is a form of Scale2x.</td><td>GPL</td></tr>
+<tr><td>2xPM (HQ and LQ)</td><td>by 2005</td><td>Pablo Medina</td><td>Starts from Scale2x’s idea, looks at all 8 neighbours and blends; LQ is the faster one.</td><td>none seen on its page; ScummVM ships it under GPL 3+</td></tr>
+<tr><td>RotSprite</td><td>2007</td><td>Xenowhirl</td><td>Made for rotating sprites (see its history above).</td><td>released as a program; no source licence found</td></tr>
+<tr><td>DDT</td><td>2011 on</td><td>Hyllian; named for data-dependent triangulation (Su and Willis, 2004)</td><td>Shaders that fill each block of pixels as triangles along the diagonal that fits.</td><td>MIT, GPL 2+</td></tr>
+<tr><td>xBR’s other forms</td><td>2011 on</td><td>Hyllian</td><td>Its 3× and 4×, level 3 slopes and hybrids; EmuShell has two 2× forms.</td><td>MIT mostly</td></tr>
+<tr><td>Scale2k, 3k, 4k</td><td>2012</td><td>AdvanceMAME</td><td>Scale2x’s comparisons, but blending instead of copying.</td><td>GPL 2+</td></tr>
+<tr><td>SABR</td><td>by 2012</td><td>Joshua Street</td><td>Grew from Hyllian’s xBR 3.7c; anti-aliases the edges. A shader.</td><td>GPL 2+</td></tr>
+<tr><td>Scale2xSFX, Scale3xSFX</td><td>2015</td><td>Sp00kyFox</td><td>Scale2x and 3x without their artefacts; the 3× also smooths 45° edges. Shaders.</td><td>none stated in the files</td></tr>
+<tr><td>OmniScale</td><td>2016</td><td>Lior Halphon, for SameBoy</td><td>Inspired by hqx’s tables but handles more cases; any factor, whole or not.</td><td>MIT</td></tr>
+<tr><td>cut (cheap upscaling triangulation)</td><td>2022</td><td>Filippo Scognamiglio</td><td>A cheap triangulation made for retro games.</td><td>GPL 3 (its repository); MIT in libretro’s copy</td></tr>
+<tr><td>MMPX-ADV</td><td>2025 to 2026</td><td>crashGG</td><td>Built on MMPX’s framework with rules of its own, 2× and 4×.</td><td>MIT</td></tr>
+<tr><td>VectorScale</td><td>2026</td><td>Michael Bryniarski</td><td>Depixelizing Pixel Art traced and drawn on the graphics card for every picture.</td><td>free for any use (0BSD wording)</td></tr>
+<tr><td>AdvInterp 2×, 3×</td><td>not found</td><td>in DOSBox</td><td>Where Scale2x would copy a neighbour into a corner, it blends the neighbour with the pixel, 5 parts to 3; also at 3×.</td><td>GPL 2+</td></tr>
+<tr><td>Fast RotSprite</td><td>not found</td><td>Oleg Mekekechko, for Pixel Studio</td><td>RotSprite with a 3× enlargement in place of 8×.</td><td>not found</td></tr>
+</tbody>
+</table>
+</div>
+<h3>General upscalers, not made for pixel art</h3>
+<div class="scroll">
+<table>
+<thead><tr><th>Scaler</th><th>Year</th><th>By</th><th>What it does</th><th>Licence</th></tr></thead>
+<tbody>
+<tr><td>NEDI</td><td>2001</td><td>Xin Li, Michael Orchard</td><td>Steers interpolation along edges from local statistics; for photographs.</td><td>shader port: LGPL 3+</td></tr>
+<tr><td>waifu2x</td><td>2015</td><td>nagadomi</td><td>A neural network for anime-style pictures.</td><td>MIT</td></tr>
+<tr><td>Anime4K</td><td>2019</td><td>bloc97</td><td>Real-time upscaling of anime video.</td><td>MIT</td></tr>
+<tr><td>FSR 1</td><td>2021</td><td>AMD</td><td>Edge-adaptive upscaling and sharpening of a game’s 3D picture.</td><td>MIT</td></tr>
+<tr><td>NIS</td><td>2021</td><td>NVIDIA</td><td>NVIDIA’s answer to the same.</td><td>MIT</td></tr>
+<tr><td>ArtCNN, CuNNy</td><td>2024</td><td>Artoriuz; funnyplanter</td><td>Small neural networks; ArtCNN’s are aimed at anime.</td><td>MIT; LGPL 3</td></tr>
+<tr><td>MWSR</td><td>2026</td><td>Bruno Martin</td><td>“Adaptive scaling” (MoonlightWeb Super Resolution).</td><td>MIT</td></tr>
+<tr><td>EEDI2, eedi3, NNEDI3</td><td>not found</td><td>Avisynth video filters</td><td>Fill in missing lines along edges; NNEDI3 with a small neural network.</td><td>not checked</td></tr>
+</tbody>
+</table>
+</div>
+<h3>Others, by kind</h3>
+<ul>
+<li><b>Sharp-pixel filters</b>, which keep square pixels and soften only their borders: AANN (jimbo1qaz and wareya), pixellate (Fes), bandlimit-pixel (Themaister), sharp-shimmerless (zadpos), Inigo Quilez’s improved texture interpolation, pixel_aa, box_filter_aa, smootheststep. EmuShell’s Sharp scaling is a simple one of this kind.</li>
+<li><b>Resampling filters</b> of general picture scaling: bicubic, Catmull-Rom, Mitchell–Netravali, B-spline, Hermite, Lanczos, the splines, Jinc. EmuShell has bilinear and the browser’s smoothing only.</li>
+<li><b>Looks, not scalers:</b> the TV, RGB and scan modes of DOSBox, ScummVM’s dot matrix, the NTSC signal filters in Snes9x, CRT shaders. EmuShell has scanlines and an aperture grille.</li>
+</ul>
+<p>Scale4x is not named in the menu but is there: it is Scale2x run twice, which is what EPX at 4× does.</p>
+
 <h2 id="ports">EmuShell’s ports, and how they are checked</h2>
 <p>The C scalers are in <code>native/scalers/</code>, whose <code>NOTICE.md</code> names, for each, the code it was ported from, its authors and its licence: mostly the JavaScript of <a href="https://github.com/factory797/quadplay">quadplay</a>’s <code>scalepix</code>, DOSBox’s SaI routines, js-hqx, torcado’s shader and depixel-js. The shaders are in <code>web/</code>.</p>
 <ul>
@@ -318,9 +382,18 @@
 <li><a href="https://github.com/falichs/Depixelizing-Pixel-Art-on-GPUs">Depixelizing Pixel Art on GPUs</a>: Kreuzer’s code.</li>
 <li><a href="https://github.com/Jimbly/depixel-js">depixel-js</a>: Esser’s port and its commit history.</li>
 <li><a href="https://torcado.com/cleanEdge/">cleanEdge</a>: its author’s page and shader.</li>
+<li><a href="https://github.com/libretro/slang-shaders">libretro slang-shaders</a>: the list of shader scalers and the authors and licences in their files.</li>
+<li><a href="https://www.advancemame.it/doc-advmame">AdvanceMAME’s manual</a>: what scalex, scalek, lq, hq and xbr compare and blend.</li>
+<li><a href="https://github.com/amadvance/advancemame/blob/master/doc/history.d">AdvanceMAME’s history</a>: lq in 0.74.0 (2003), scalek and xbr in 1.2 (2012), lq removed in 3.1 (2017).</li>
+<li><a href="https://github.com/scummvm/scummvm/tree/master/graphics/scaler">ScummVM’s scalers</a>: the PM and Edge sources and their notes.</li>
+<li><a href="https://bugs.scummvm.org/ticket/8368">ScummVM ticket 8368</a>: Welsh’s Edge scaler, November 2004.</li>
+<li><a href="https://web.archive.org/web/20051018114450/http://2xpm.freeservers.com/">2xPM home page (archived)</a>: Medina’s description; the earliest archived copy is of March 2005.</li>
+<li><a href="https://filthypants.blogspot.com/2012/03/xbr-vs-hqx-interpolation-filter.html">xBR and HQx comparison, March 2012</a>: SABR and where it came from.</li>
+<li><a href="https://sameboy.github.io/scaling/">SameBoy, scaling filters</a>: OmniScale; SameBoy’s releases date it to June 2016.</li>
+<li><a href="https://github.com/Swordfish90/cheap-upscaling-triangulation">cheap-upscaling-triangulation</a>: the “cut” method.</li>
 <li>EmuShell’s <code>native/scalers/NOTICE.md</code> and the sources of the ports themselves.</li>
 </ul>
-<p><b>Less certain.</b> Eagle’s first version, 0.10, has no date, so it may be older than March 1998, though the copyright line starts at 1998. It was not found how ZSNES’s “A CoolMan” relates to Dirk Stevens. EPX’s date comes from the MacTech article as quoted by scale2x.it and Wikipedia. The line from hqx to xBR means that they decide in a similar way, not that xBR was built from hqx’s code.</p>
+<p><b>Less certain.</b> Eagle’s first version, 0.10, has no date, so it may be older than March 1998, though the copyright line starts at 1998. It was not found how ZSNES’s “A CoolMan” relates to Dirk Stevens. EPX’s date comes from the MacTech article as quoted by scale2x.it and Wikipedia. The line from hqx to xBR means that they decide in a similar way, not that xBR was built from hqx’s code. In the list of what EmuShell does not have, a year is the earliest trace found, not surely the first release, and the descriptions follow each project’s own notes, not a trial of the scaler.</p>
 
 </main>
 </body>
