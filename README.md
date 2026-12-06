@@ -32,7 +32,7 @@ Plain ES modules: nothing to build or bundle for the page.
 
 ## What it does
 
-- **Picture:** a 320x200 paletted screen on a 2D canvas, WebGL, WebGL 2 or WebGPU; pixel-art scalers, grouped by family (Scale2x (EPX), Scale3x, MMPX and MMPX Advanced, Scale2k/3k/4k, AdvInterp, Scale2xPlus, Scale2xSFX/3xSFX, ScaleFX, xBR (2x, 3x, 4x), Edge 2x/3x, xBRZ, Super-xBR, SABR, DDT, cut, HQ2x/3x/4x and their Smart versions, LQ2x/3x/4x, ScaleHQ, Eagle,
+- **Picture:** a 320x200 paletted screen on a 2D canvas, WebGL, WebGL 2 or WebGPU; pixel-art scalers, grouped by family (Scale2x (EPX), Scale3x, MMPX and MMPX Advanced, Scale2k/3k/4k, AdvInterp, Scale2xPlus, Scale2xSFX/3xSFX, ScaleFX, xBR (2x, 3x, 4x), Edge 2x/3x, xBRZ, SABR, Super-xBR, DDT, cut, HQ2x/3x/4x and their Smart versions, LQ2x/3x/4x, ScaleHQ, Eagle,
   the 2xSaI family, 2xPM, 2xSaL, xSoft, OmniScale and SameBoy's other scalers, Reverse AA, RotSprite, cleanEdge (with the settings of its page), Super 2x, Ultra 2x, DES 2x, Bilinear+, Bicubic, Lanczos 3, Depixelizing Pixel Art); scanlines and aperture grille; screen effects on top of the scaler (SameBoy's CRT, Flat CRT, LCD and Monochrome LCD, zfast CRT, a dot mask, Phosphor, TV, Bevel, Retro, Bead, a dot matrix, Neon, Emboss, Kuwahara, grey, the Game Boy and Super Game Boy greens); shapes, widescreen filler,
   brightness, frame rate counter; lighter settings on a phone that cannot keep up.
   The Scaler list of the settings is grouped by family (one row for each: it opens the scalers of that family). Where each scaler comes from, how they are related, what each does with the same picture and which ones EmuShell does not have: [`docs/scaler-family.html`](docs/scaler-family.html) (open it in a browser).
