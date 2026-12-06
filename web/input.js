@@ -4,6 +4,7 @@
 // wasm_touch_text().
 
 import { SCANCODES, browserKeepsKey, browserOnlyKey } from './keymap.js';
+import { requestRawPointerLock } from './pointer.js';
 import { createTouch } from './touch.js';
 
 /**
@@ -206,9 +207,9 @@ export function createInput(core, video, game, onGesture) {
   // cursor simply follows the pointer over the canvas.
   async function capturePointer() {
     try {
-      await el.canvas.requestPointerLock();      // older browsers return nothing and report via pointerlockerror
+      await requestRawPointerLock(el.canvas);    // the raw mouse where the browser has it (pointer.js); older browsers return nothing and report via pointerlockerror
     } catch (e) {
-      captureFailed(e.message);
+      captureFailed(e?.message ?? String(e));
     }
   }
   function captureFailed(why) {
