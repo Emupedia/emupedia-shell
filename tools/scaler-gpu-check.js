@@ -24,6 +24,8 @@
 // Pictures with transparency are left out: the original has none.  The other scalers of SameBoy (tools/sameboy/) are compared with EmuShell's by
 // `__sameboyCheck`, at the end of this file.
 //
+// `await window.__epxCheck()` shows that EPX and Scale2x are one algorithm (see the comment before it at the end of this file).
+//
 // __gpuCheck returns, for every scaler, how many pixels of how many differ from the C result on each kind of picture:
 //   game     frames of the game as they are on the screen now (a few, 700 ms apart)
 //   blocks   random pictures of a few colours in blocks, opaque
@@ -421,6 +423,51 @@ void main() {
     run.dispose = () => { const lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext(); };
     return run;
   }
+
+  // EPX and Scale2x are one algorithm: the rule as the MacTech article of 1999 words it (Eric Johnston, 1992) and the rule as scale2x.it gives it (Andrea Mazzoleni,
+  // 2001) give the same four pixels for every way a pixel and its four neighbours can be equal or different, and EmuShell's EPX gives them too.  This runs the scaler of
+  // the game's module (the C one, id 1) and the shader of each renderer on all 5^5 = 3125 neighbourhoods of five colours (a 3x3 block of a picture for each) and counts those
+  // that differ from either rule:
+  //   await window.__epxCheck()       // { rules: { neighbourhoods, differ }, c: { tests, differFromEpxRule, differFromScale2xRule }, webgl: ..., webgl2: ..., webgpu: ... }
+  window.__epxCheck = async function epxCheck(renderers = ['webgl', 'webgl2', 'webgpu']) {
+    // P the pixel, A above, B right, C left, D below; P1 top left (parents A and C), P2 top right (A and B), P3 bottom left (C and D), P4 bottom right (D and B)
+    const epx = (P, A, B, C, D) => {
+      if ([A, B, C, D].some((x) => [A, B, C, D].filter((y) => y === x).length >= 3)) return [P, P, P, P];       // "if at least three of the parents are identical, do nothing"
+      const child = (x, y) => (x === y ? x : P);                                                              // "if any two parents are equal in color, make the child that color"
+      return [child(A, C), child(A, B), child(C, D), child(D, B)];
+    };
+    // E the pixel, B above, D left, F right, H below
+    const scale2x = (E, B, D, F, H) => [D === B && B !== F && D !== H ? D : E, B === F && B !== D && F !== H ? F : E, D === H && D !== B && H !== F ? D : E, H === F && D !== H && B !== F ? F : E];
+    const COLOURS = [0xff0000ff, 0xff00ff00, 0xffff0000, 0xff00ffff, 0xffff00ff], across = Math.floor(W / 3);
+    const pic = new Uint32Array(W * H).fill(COLOURS[0]), tests = [];
+    let rulesDiffer = 0;
+    for (let k = 0; k < 3125; k++) {
+      const [P, up, right, left, down] = [0, 1, 2, 3, 4].map((i) => Math.floor(k / 5 ** i) % 5);
+      const x0 = (k % across) * 3, y0 = Math.floor(k / across) * 3, put = (dx, dy, c) => { pic[(y0 + dy) * W + x0 + dx] = COLOURS[c]; };
+      put(1, 1, P); put(1, 0, up); put(2, 1, right); put(0, 1, left); put(1, 2, down);
+      const e = epx(P, up, right, left, down), t = scale2x(P, up, left, right, down);
+      if (e.join() !== t.join()) rulesDiffer++;
+      tests.push({ x: x0 + 1, y: y0 + 1, epx: e.map((c) => COLOURS[c]), scale2x: t.map((c) => COLOURS[c]) });
+    }
+    const judge = (out) => {
+      let badEpx = 0, badScale2x = 0;
+      for (const t of tests) {
+        const got = [out[(2 * t.y) * 2 * W + 2 * t.x], out[(2 * t.y) * 2 * W + 2 * t.x + 1], out[(2 * t.y + 1) * 2 * W + 2 * t.x], out[(2 * t.y + 1) * 2 * W + 2 * t.x + 1]];
+        if (got.some((v, i) => v !== t.epx[i])) badEpx++;
+        if (got.some((v, i) => v !== t.scale2x[i])) badScale2x++;
+      }
+      return { tests: tests.length, differFromEpxRule: badEpx, differFromScale2xRule: badScale2x };
+    };
+    const M = window.__raptor.module, report = { rules: { neighbourhoods: 3125, differ: rulesDiffer } };
+    new Uint32Array(M.HEAPU8.buffer, M._wasm_scale_input(1), W * H).set(pic);
+    const o = M._wasm_scale_run(1, IDS.epx);
+    report.c = judge(new Uint32Array(M.HEAPU8.buffer.slice(o, o + W * H * 4 * 4)));
+    for (const name of renderers) {
+      const rend = await window.__raptor.makeRenderer(name);
+      report[name] = rend ? judge(await rend.scaleOnly(pic, 'epx', 2)) : 'not available';
+    }
+    return report;
+  };
 
   // The effects of EmuShell against SameBoy's own shaders (the text of tools/sameboy/*.fsh in `sources`, by name: CRT, FlatCRT, LCD, MonoLCD).  Each of `cases` is
   // { effect: 'crt' | 'flatcrt' | 'lcd' | 'monolcd', ow, oh, scaler?, scale? }: the renderer draws the 320x200 picture through the effect at ow x oh pixels (with a browser
