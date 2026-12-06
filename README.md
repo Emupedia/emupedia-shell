@@ -32,8 +32,8 @@ Plain ES modules: nothing to build or bundle for the page.
 
 ## What it does
 
-- **Picture:** a 320x200 paletted screen on a 2D canvas, WebGL, WebGL 2 or WebGPU; pixel-art scalers (Scale2x (EPX), Scale3x, MMPX, xBR, HQ2x/3x/4x, Eagle,
-  the 2xSaI family, cleanEdge, xBRZ, OmniScale and SameBoy's other scalers, Super-xBR, ScaleFX, Depixelizing Pixel Art); scanlines and aperture grille; SameBoy's screen effects (CRT, Flat CRT, LCD, Monochrome LCD, on top of the scaler); shapes, widescreen filler,
+- **Picture:** a 320x200 paletted screen on a 2D canvas, WebGL, WebGL 2 or WebGPU; pixel-art scalers, grouped by family (Scale2x (EPX), Scale3x, MMPX and MMPX Advanced, Scale2k/3k/4k, AdvInterp, Scale2xPlus, Scale2xSFX/3xSFX, ScaleFX, xBR (2x, 3x, 4x), Edge 2x/3x, xBRZ, Super-xBR, SABR, DDT, cut, HQ2x/3x/4x and their Smart versions, LQ2x/3x/4x, ScaleHQ, Eagle,
+  the 2xSaI family, 2xPM, 2xSaL, xSoft, OmniScale and SameBoy's other scalers, Reverse AA, RotSprite, cleanEdge (with the settings of its page), Super 2x, Ultra 2x, DES 2x, Bilinear+, Bicubic, Lanczos 3, Depixelizing Pixel Art); scanlines and aperture grille; screen effects on top of the scaler (SameBoy's CRT, Flat CRT, LCD and Monochrome LCD, zfast CRT, a dot mask, Phosphor, TV, Bevel, Retro, Bead, a dot matrix, Neon, Emboss, Kuwahara, grey, the Game Boy and Super Game Boy greens); shapes, widescreen filler,
   brightness, frame rate counter; lighter settings on a phone that cannot keep up.
   The Scaler list of the settings is grouped by family (one row for each: it opens the scalers of that family). Where each scaler comes from, how they are related, what each does with the same picture and which ones EmuShell does not have: [`docs/scaler-family.html`](docs/scaler-family.html) (open it in a browser).
 - **Game bar and settings:** capture mouse, widescreen, shape, volume, fullscreen; a settings panel with Game, Video, Sound, Controls, User
@@ -135,7 +135,7 @@ Without it the Depixelizing choices run on the page's own thread.
 
 ## Licence
 
-GPL version 2 or later (`LICENSE`), as the code of several scalers requires; hq2x, hq3x and hq4x are LGPL (`native/scalers/NOTICE.md`,
+GPL version 2 or later (`LICENSE`), as the code of several scalers requires (a few scalers whose source states no licence, or only a non-commercial one, are in all the same, on purpose: Scale2xSFX and Scale3xSFX, and the EPX variants B and C; their rows of `native/scalers/NOTICE.md` say so). The shaders of cut, 2xPM and Edge are GPL version 3 or later (not 2): a build that has them is conveyed under GPL version 3, which the "or later" of this project allows; hq2x, hq3x and hq4x are LGPL (`native/scalers/NOTICE.md`,
 `native/scalers/COPYING.LGPLv3`). The keyboard key drawings (`web/keys/`) are from
 Kai Noack's [Free Keyboard Graphics and Key Icons for Screencasts](https://github.com/q2apro/keyboard-keys-speedflips) (speedflips, 2014, public domain), who cut them from
 [Computer keyboard US.svg](https://commons.wikimedia.org/wiki/File:Computer_keyboard_US.svg) on Wikimedia Commons (Incnis Mrsi, after Oona Räisänen's *Computer keyboard Danish layout*), public domain. The Emupedia logo is Emupedia's.

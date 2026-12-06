@@ -97,24 +97,21 @@
 <figure>
 <p class="only-small">The chart is wider than the screen: scroll it sideways.</p>
 <div class="scroll">
-<svg viewBox="0 -144 1214 1242" role="img" aria-labelledby="chart-title chart-desc">
-<title id="chart-title">Lineage of the pixel-art scalers, 1971 to 2026</title>
-<desc id="chart-desc">Before software: patents of Mullard (1971) and the BBC (1974) round the characters of television screens, and one of Xerox (1981) looks up neighbour patterns for printing. Neighbour rules: EPX (about 1992), then Scale2x and Scale3x (2001), which give EPX's result and were found independently; MMPX (2021) starts from EPX's corner test. Eagle (1998) inspired the 2xSaI family (1999 to 2001). hq2x, hq3x and hq4x (2003) match patterns of neighbours, as xBR (2011) does after them; OmniScale (2016) is inspired by hqx’s patterns and draws any size. RotSprite (2007) enlarges with something like Scale2x before it rotates. xBR led to xBRZ (2012) and Super-xBR (2015). ScaleFX (2016) improves on Scale3x; ScaleFX-Hybrid adds reverse anti-aliasing (2012). Depixelizing Pixel Art (2011) went to a GPU version, then (2026) depixel-js, then EmuShell's depixel.c. cleanEdge (2022) is made for rotating sprites.</desc>
+<svg viewBox="0 62 1214 1036" role="img" aria-labelledby="chart-title chart-desc">
+<title id="chart-title">Lineage of the pixel-art scalers, 1992 to 2026</title>
+<desc id="chart-desc">Neighbour rules: EPX (about 1992), then Scale2x and Scale3x (2001), which give EPX's result and were found independently; MMPX (2021) starts from EPX's corner test. Eagle (1998) inspired the 2xSaI family (1999 to 2001). hq2x, hq3x and hq4x (2003) match patterns of neighbours, as xBR (2011) does after them; OmniScale (2016) is inspired by hqx’s patterns and draws any size. RotSprite (2007) enlarges with something like Scale2x before it rotates. cleanEdge (2022) has the same aim as RotSprite but no line to it: its author names no predecessor. xBR led to xBRZ (2012) and Super-xBR (2015). ScaleFX (2016) improves on Scale3x; ScaleFX-Hybrid adds reverse anti-aliasing (2012). Depixelizing Pixel Art (2011) went to a GPU version, then (2026) depixel-js, then EmuShell's depixel.c. cleanEdge (2022) is made for rotating sprites.</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
-<g class="year"><text x="8" y="-98" dominant-baseline="central">1971</text><path d="M72 -130H1206"/></g>
-<g class="year"><text x="8" y="-26" dominant-baseline="central">1974</text><path d="M72 -58H1206"/></g>
-<g class="year"><text x="8" y="46" dominant-baseline="central">1980–81</text><path d="M72 14H1206"/></g>
 <g class="year"><text x="8" y="118" dominant-baseline="central">1992</text><path d="M72 86H1206"/></g>
 <g class="year"><text x="8" y="190" dominant-baseline="central">1998</text><path d="M72 158H1206"/></g>
 <g class="year"><text x="8" y="262" dominant-baseline="central">1999–2001</text><path d="M72 230H1206"/></g>
-<g class="year"><text x="8" y="334" dominant-baseline="central">2003</text><path d="M72 302H1206"/></g>
+<g class="year"><text x="8" y="334" dominant-baseline="central">2003–05</text><path d="M72 302H1206"/></g>
 <g class="year"><text x="8" y="406" dominant-baseline="central">2007</text><path d="M72 374H1206"/></g>
 <g class="year"><text x="8" y="490" dominant-baseline="central">2011</text><path d="M72 458H1206"/></g>
 <g class="year"><text x="8" y="562" dominant-baseline="central">2012</text><path d="M72 530H1206"/></g>
 <g class="year"><text x="8" y="634" dominant-baseline="central">2014–15</text><path d="M72 602H1206"/></g>
 <g class="year"><text x="8" y="706" dominant-baseline="central">2016</text><path d="M72 674H1206"/></g>
 <g class="year"><text x="8" y="858" dominant-baseline="central">2021–22</text><path d="M72 826H1206"/></g>
-<g class="year"><text x="8" y="938" dominant-baseline="central">2026</text><path d="M72 906H1206"/></g>
+<g class="year"><text x="8" y="938" dominant-baseline="central">2025–26</text><path d="M72 906H1206"/></g>
 <g transform="translate(14,0)">
 <path class="borrow" d="M150 144V234" marker-end="url(#arrow)"/>
 <g class="legend"><text x="158" y="190" text-anchor="start" dominant-baseline="central">same result,</text></g>
@@ -125,6 +122,10 @@
 <path class="borrow" d="M310 216V234" marker-end="url(#arrow)"/>
 <path class="borrow" d="M150 288V296H1110V378" marker-end="url(#arrow)"/>
 <g class="legend"><text x="600" y="284" text-anchor="start" dominant-baseline="central">RotSprite enlarges with something like Scale2x</text></g>
+<path class="borrow" d="M150 288V306" marker-end="url(#arrow)"/>
+<path class="borrow" d="M545 334H553" marker-end="url(#arrow)"/>
+<path class="borrow" d="M1110 432V462" marker-end="url(#arrow)"/>
+<path class="edge" d="M150 884V910" marker-end="url(#arrow)"/>
 <path class="borrow" d="M470 360V440H615V462" marker-end="url(#arrow)"/>
 <g class="legend"><text x="478" y="428" text-anchor="start" dominant-baseline="central">same kind of matching</text></g>
 <path class="edge" d="M630 516V534" marker-end="url(#arrow)"/>
@@ -147,10 +148,8 @@
 <path class="edge" d="M950 516V606" marker-end="url(#arrow)"/>
 <path class="edge" d="M950 660V910" marker-end="url(#arrow)"/>
 <path class="edge" d="M950 964V982" marker-end="url(#arrow)"/>
-<a class="node outside palette-gray" href="#before"><rect x="75" y="-124" width="150" height="52" rx="8"/><text class="t" x="150" y="-105" text-anchor="middle" dominant-baseline="central">Rounding, 3×3</text><text class="ts" x="150" y="-87" text-anchor="middle" dominant-baseline="central">Mullard patent</text></a>
-<a class="node outside palette-gray" href="#before"><rect x="75" y="-52" width="150" height="52" rx="8"/><text class="t" x="150" y="-33" text-anchor="middle" dominant-baseline="central">Quarter dots</text><text class="ts" x="150" y="-15" text-anchor="middle" dominant-baseline="central">BBC patent</text></a>
-<a class="node outside palette-gray" href="#before"><rect x="235" y="20" width="150" height="52" rx="8"/><text class="t" x="310" y="39" text-anchor="middle" dominant-baseline="central">Pattern table</text><text class="ts" x="310" y="57" text-anchor="middle" dominant-baseline="central">Xerox patent, 1981</text></a>
-<a class="node outside palette-gray" href="#before"><rect x="75" y="20" width="150" height="52" rx="8"/><text class="t" x="150" y="39" text-anchor="middle" dominant-baseline="central">SAA5050</text><text class="ts" x="150" y="57" text-anchor="middle" dominant-baseline="central">teletext chip smoothing</text></a>
+<g class="legend"><text x="1110" y="902" text-anchor="middle" dominant-baseline="central">no predecessor named;</text></g>
+<g class="legend"><text x="1110" y="918" text-anchor="middle" dominant-baseline="central">same aim as RotSprite</text></g>
 <a class="node you palette-teal" href="#rules"><rect x="75" y="92" width="150" height="52" rx="8"/><text class="t" x="150" y="111" text-anchor="middle" dominant-baseline="central">EPX</text><text class="ts" x="150" y="129" text-anchor="middle" dominant-baseline="central">Eric Johnston, LucasArts</text></a>
 <a class="node you palette-teal" href="#rules"><rect x="75" y="236" width="150" height="52" rx="8"/><text class="t" x="150" y="255" text-anchor="middle" dominant-baseline="central">Scale2x · Scale3x</text><text class="ts" x="150" y="273" text-anchor="middle" dominant-baseline="central">Andrea Mazzoleni</text></a>
 <a class="node you palette-teal" href="#rules"><rect x="75" y="832" width="150" height="52" rx="8"/><text class="t" x="150" y="851" text-anchor="middle" dominant-baseline="central">MMPX</text><text class="ts" x="150" y="869" text-anchor="middle" dominant-baseline="central">McGuire, Gagiu</text></a>
@@ -160,7 +159,7 @@
 <a class="node you palette-blue" href="#xbr"><rect x="555" y="464" width="150" height="52" rx="8"/><text class="t" x="630" y="483" text-anchor="middle" dominant-baseline="central">xBR</text><text class="ts" x="630" y="501" text-anchor="middle" dominant-baseline="central">Hyllian</text></a>
 <a class="node you palette-blue" href="#xbr"><rect x="555" y="536" width="150" height="52" rx="8"/><text class="t" x="630" y="555" text-anchor="middle" dominant-baseline="central">xBRZ</text><text class="ts" x="630" y="573" text-anchor="middle" dominant-baseline="central">Zenju (as a shader)</text></a>
 <a class="node you palette-blue" href="#xbr"><rect x="555" y="608" width="150" height="52" rx="8"/><text class="t" x="630" y="627" text-anchor="middle" dominant-baseline="central">Super-xBR</text><text class="ts" x="630" y="645" text-anchor="middle" dominant-baseline="central">Hyllian</text></a>
-<a class="node outside palette-gray" href="#scalefx"><rect x="715" y="536" width="150" height="52" rx="8"/><text class="t" x="790" y="555" text-anchor="middle" dominant-baseline="central">Reverse anti-alias</text><text class="ts" x="790" y="573" text-anchor="middle" dominant-baseline="central">blog kdepepo</text></a>
+<a class="node you palette-gray" href="#scalefx"><rect x="715" y="536" width="150" height="52" rx="8"/><text class="t" x="790" y="555" text-anchor="middle" dominant-baseline="central">Reverse anti-alias</text><text class="ts" x="790" y="573" text-anchor="middle" dominant-baseline="central">blog kdepepo</text></a>
 <a class="node you palette-purple" href="#hqx"><rect x="235" y="680" width="150" height="52" rx="8"/><text class="t" x="310" y="699" text-anchor="middle" dominant-baseline="central">OmniScale</text><text class="ts" x="310" y="717" text-anchor="middle" dominant-baseline="central">Lior Halphon, SameBoy</text></a>
 <a class="node you palette-purple" href="#sameboy"><rect x="235" y="752" width="150" height="52" rx="8"/><text class="t" x="310" y="771" text-anchor="middle" dominant-baseline="central">SameBoy’s others</text><text class="ts" x="310" y="789" text-anchor="middle" dominant-baseline="central">Legacy, AA, bilinear</text></a>
 <a class="node outside palette-purple" href="#hqx"><rect x="395" y="608" width="150" height="52" rx="8"/><text class="t" x="470" y="627" text-anchor="middle" dominant-baseline="central">hqx in 560 lines</text><text class="ts" x="470" y="645" text-anchor="middle" dominant-baseline="central">Bœsch, FFmpeg, 2014</text></a>
@@ -171,7 +170,22 @@
 <a class="node outside palette-purple" href="#depixel"><rect x="875" y="608" width="150" height="52" rx="8"/><text class="t" x="950" y="627" text-anchor="middle" dominant-baseline="central">on GPUs</text><text class="ts" x="950" y="645" text-anchor="middle" dominant-baseline="central">Felix Kreuzer</text></a>
 <a class="node outside palette-purple" href="#depixel"><rect x="875" y="912" width="150" height="52" rx="8"/><text class="t" x="950" y="931" text-anchor="middle" dominant-baseline="central">depixel-js</text><text class="ts" x="950" y="949" text-anchor="middle" dominant-baseline="central">Jimb Esser</text></a>
 <a class="node you palette-purple" href="#depixel"><rect x="875" y="984" width="150" height="52" rx="8"/><text class="t" x="950" y="1003" text-anchor="middle" dominant-baseline="central">depixel.c</text><text class="ts" x="950" y="1021" text-anchor="middle" dominant-baseline="central">EmuShell, in C</text></a>
-<a class="node outside palette-gray" href="#rotation"><rect x="1035" y="380" width="150" height="52" rx="8"/><text class="t" x="1110" y="399" text-anchor="middle" dominant-baseline="central">RotSprite</text><text class="ts" x="1110" y="417" text-anchor="middle" dominant-baseline="central">Xenowhirl</text></a>
+<a class="node you palette-gray" href="#rotation"><rect x="1035" y="380" width="150" height="52" rx="8"/><text class="t" x="1110" y="399" text-anchor="middle" dominant-baseline="central">RotSprite</text><text class="ts" x="1110" y="417" text-anchor="middle" dominant-baseline="central">Xenowhirl</text></a>
+<a class="node you palette-gray" href="#rotation"><rect x="1035" y="464" width="150" height="52" rx="8"/><text class="t" x="1110" y="483" text-anchor="middle" dominant-baseline="central">Fast RotSprite</text><text class="ts" x="1110" y="501" text-anchor="middle" dominant-baseline="central">Oleg Mekekechko</text></a>
+<a class="node you palette-teal" href="#era"><rect x="75" y="308" width="150" height="52" rx="8"/><text class="t" x="150" y="327" text-anchor="middle" dominant-baseline="central">2xPM</text><text class="ts" x="150" y="345" text-anchor="middle" dominant-baseline="central">Pablo Medina</text></a>
+<a class="node you palette-purple" href="#era"><rect x="555" y="308" width="150" height="52" rx="8"/><text class="t" x="630" y="327" text-anchor="middle" dominant-baseline="central">LQ2x · 3x · 4x</text><text class="ts" x="630" y="345" text-anchor="middle" dominant-baseline="central">AdvanceMAME</text></a>
+<a class="node you palette-gray" href="#era"><rect x="715" y="308" width="150" height="52" rx="8"/><text class="t" x="790" y="327" text-anchor="middle" dominant-baseline="central">Edge 2x · 3x</text><text class="ts" x="790" y="345" text-anchor="middle" dominant-baseline="central">Eric A. Welsh</text></a>
+<a class="node you palette-purple" href="#era"><rect x="875" y="308" width="150" height="52" rx="8"/><text class="t" x="950" y="327" text-anchor="middle" dominant-baseline="central">ScaleHQ</text><text class="ts" x="950" y="345" text-anchor="middle" dominant-baseline="central">guest(r)</text></a>
+<a class="node you palette-teal" href="#era"><rect x="75" y="380" width="150" height="52" rx="8"/><text class="t" x="150" y="399" text-anchor="middle" dominant-baseline="central">Scale2xPlus</text><text class="ts" x="150" y="417" text-anchor="middle" dominant-baseline="central">guest(r)</text></a>
+<a class="node you palette-amber" href="#era"><rect x="875" y="380" width="150" height="52" rx="8"/><text class="t" x="950" y="399" text-anchor="middle" dominant-baseline="central">xSaL · xSoft</text><text class="ts" x="950" y="417" text-anchor="middle" dominant-baseline="central">guest(r)</text></a>
+<a class="node you palette-teal" href="#era"><rect x="715" y="380" width="150" height="52" rx="8"/><text class="t" x="790" y="399" text-anchor="middle" dominant-baseline="central">AdvInterp 2x · 3x</text><text class="ts" x="790" y="417" text-anchor="middle" dominant-baseline="central">in DOSBox</text></a>
+<a class="node you palette-blue" href="#era"><rect x="715" y="464" width="150" height="52" rx="8"/><text class="t" x="790" y="483" text-anchor="middle" dominant-baseline="central">DDT</text><text class="ts" x="790" y="501" text-anchor="middle" dominant-baseline="central">Hyllian</text></a>
+<a class="node you palette-teal" href="#era"><rect x="75" y="536" width="150" height="52" rx="8"/><text class="t" x="150" y="555" text-anchor="middle" dominant-baseline="central">Scale2k · 3k · 4k</text><text class="ts" x="150" y="573" text-anchor="middle" dominant-baseline="central">AdvanceMAME</text></a>
+<a class="node you palette-blue" href="#era"><rect x="1035" y="536" width="150" height="52" rx="8"/><text class="t" x="1110" y="555" text-anchor="middle" dominant-baseline="central">SABR</text><text class="ts" x="1110" y="573" text-anchor="middle" dominant-baseline="central">Joshua Street</text></a>
+<a class="node you palette-teal" href="#era"><rect x="75" y="608" width="150" height="52" rx="8"/><text class="t" x="150" y="627" text-anchor="middle" dominant-baseline="central">Scale2xSFX · 3xSFX</text><text class="ts" x="150" y="645" text-anchor="middle" dominant-baseline="central">Sp00kyFox</text></a>
+<a class="node you palette-gray" href="#era"><rect x="555" y="912" width="150" height="52" rx="8"/><text class="t" x="630" y="931" text-anchor="middle" dominant-baseline="central">cut</text><text class="ts" x="630" y="949" text-anchor="middle" dominant-baseline="central">Filippo Scognamiglio, 2025</text></a>
+<a class="node you palette-teal" href="#era"><rect x="75" y="912" width="150" height="52" rx="8"/><text class="t" x="150" y="931" text-anchor="middle" dominant-baseline="central">MMPX-ADV</text><text class="ts" x="150" y="949" text-anchor="middle" dominant-baseline="central">crashGG</text></a>
+<a class="node outside palette-purple" href="#era"><rect x="715" y="912" width="150" height="52" rx="8"/><text class="t" x="790" y="931" text-anchor="middle" dominant-baseline="central">VectorScale</text><text class="ts" x="790" y="949" text-anchor="middle" dominant-baseline="central">Michael Bryniarski</text></a>
 <a class="node you palette-gray" href="#rotation"><rect x="1035" y="832" width="150" height="52" rx="8"/><text class="t" x="1110" y="851" text-anchor="middle" dominant-baseline="central">cleanEdge</text><text class="ts" x="1110" y="869" text-anchor="middle" dominant-baseline="central">torcado</text></a>
 </g>
 <g class="legend">
@@ -249,6 +263,27 @@
 <tr><td><span class="swatch palette-gray"></span>cleanEdge</td><td>2022</td><td>torcado</td><td>lines and slopes</td><td>picture’s</td><td>any</td><td>C, shader</td><td>MIT</td></tr>
 <tr><td><span class="swatch palette-purple"></span>Depixelizing Pixel Art</td><td>2011</td><td>Johannes Kopf, Dani Lischinski</td><td>similarity graph, then splines</td><td>mixed</td><td>any</td><td>C; the card draws the end</td><td>MIT (the ports)</td></tr>
 <tr><td><span class="swatch palette-gray"></span>Bilinear, unbiased bilinear</td><td>textbook</td><td>—</td><td>averages</td><td>mixed</td><td>2</td><td>C, shaders</td><td>MIT</td></tr>
+<tr><td><span class="swatch palette-teal"></span>Super 2x, Ultra 2x, DES 2x</td><td>not found</td><td>FNES, as PixelFilterJS has them</td><td>Scale2x’s rule on the 4 beside, then a mix with the neighbour</td><td>mixed</td><td>2</td><td>shaders</td><td>MIT (PixelFilterJS); the FNES licence not found</td></tr>
+<tr><td><span class="swatch palette-blue"></span>SABR</td><td>by 2012</td><td>Joshua Street</td><td>brightness of 21 pixels, edges at 30, 45 and 60 degrees</td><td>mixed</td><td>any</td><td>shaders</td><td>GPL 2+</td></tr>
+<tr><td><span class="swatch palette-gray"></span>Reverse AA, with no ring</td><td>2012</td><td>Christoph Feck; as a shader, Hyllian</td><td>the slope of the rows and columns through a pixel</td><td>mixed</td><td>any</td><td>shaders</td><td>BSD 2-clause</td></tr>
+<tr><td><span class="swatch palette-gray"></span>Bilinear+, with gamma</td><td>not found</td><td>in PixelFilterJS</td><td>the pixel and its right and lower neighbours</td><td>mixed</td><td>2</td><td>shaders</td><td>MIT (PixelFilterJS)</td></tr>
+<tr><td><span class="swatch palette-gray"></span>Bicubic, Lanczos 3</td><td>textbook</td><td>—</td><td>a spline through 16 pixels; a windowed sinc through 36</td><td>mixed</td><td>any</td><td>shaders</td><td>MIT (PixelFilterJS); the formulas are free</td></tr>
+<tr><td><span class="swatch palette-purple"></span>HQ2x Smart, HQ3x Smart, HQ4x Smart</td><td>not found</td><td>Maxim Stepin’s filter, as PixelFilterJS has it</td><td>hqx’s tables; the case made by brightness when no corner is like the pixel</td><td>mixed</td><td>2; 3; 4</td><td>shaders</td><td>MIT (PixelFilterJS); hqx is LGPL</td></tr>
+<tr><td><span class="swatch palette-blue"></span>xBR 3x, xBR 4x</td><td>2011 on</td><td>Hyllian, as PixelFilterJS has it</td><td>edge rules over 5×5, blended</td><td>mixed</td><td>3; 4</td><td>shaders</td><td>MIT</td></tr>
+<tr><td><span class="swatch palette-teal"></span>Scale2k, Scale3k, Scale4k</td><td>2012</td><td>Andrea Mazzoleni, for AdvanceMAME</td><td>Scale2x’s comparisons; blends where Scale2x copies</td><td>mixed</td><td>2; 3; 4</td><td>shaders</td><td>GPL 2+ (with the MAME linking exception)</td></tr>
+<tr><td><span class="swatch palette-teal"></span>AdvInterp2x, AdvInterp3x</td><td>not found</td><td>the DOSBox Team</td><td>Scale2x’s comparisons; the corner is 5 parts of the neighbour to 3 of the pixel</td><td>mixed</td><td>2; 3</td><td>shaders</td><td>GPL 2+</td></tr>
+<tr><td><span class="swatch palette-teal"></span>MMPX Advanced</td><td>2025 to 2026</td><td>crashGG, on MMPX</td><td>MMPX with more rules for the cases it gets wrong</td><td>picture’s, a few mixed</td><td>2</td><td>shaders (slow to compile with WebGL on Windows)</td><td>MIT</td></tr>
+<tr><td><span class="swatch palette-amber"></span>2xPM</td><td>by 2005</td><td>Pablo Medina; fixed for ScummVM by Johannes Schickel</td><td>runs of equal colours and corners in the 3×3, blended 1:1 or 3:1</td><td>mixed</td><td>2</td><td>shaders</td><td>GPL 3+ as ScummVM ships it</td></tr>
+<tr><td><span class="swatch palette-blue"></span>Edge 2x, Edge 3x</td><td>by 2004</td><td>Eric A. Welsh</td><td>the direction of the edge from three greyscales of the 3×3, one of twenty kinds</td><td>2× mixed, 3× the picture’s</td><td>2; 3</td><td>shaders (slow)</td><td>GPL 3+ as ScummVM ships it</td></tr>
+<tr><td><span class="swatch palette-teal"></span>Scale2xPlus</td><td>2007</td><td>guest(r), after Andrea Mazzoleni</td><td>the 4 corners of Scale2x, mixed by the place in the pixel</td><td>mixed</td><td>any</td><td>shaders</td><td>GPL (no version stated)</td></tr>
+<tr><td><span class="swatch palette-teal"></span>Scale2xSFX, Scale3xSFX</td><td>2015</td><td>Sp00kyFox</td><td>Scale2x’s and Scale3x’s rules without their artefacts</td><td>picture’s</td><td>2, 3</td><td>shaders</td><td>none stated in the files</td></tr>
+<tr><td><span class="swatch palette-teal"></span>EPX variants B and C</td><td>not found</td><td>Snes9x; changed by Hawkynt</td><td>EPX with its own tests of the neighbours</td><td>picture’s</td><td>2</td><td>shaders</td><td>MIT (PixelFilterJS), Snes9x’s own is non-commercial</td></tr>
+<tr><td><span class="swatch palette-amber"></span>2xSaL, xSoft, xSoft Smart deBlur</td><td>2007; 2016</td><td>guest(r)</td><td>the pixels a quarter and a half away, along the diagonal that differs less</td><td>mixed</td><td>2; 4</td><td>shaders</td><td>GPL 2+</td></tr>
+<tr><td><span class="swatch palette-purple"></span>LQ2x, LQ3x, LQ4x</td><td>2003</td><td>Andrea Mazzoleni, after Maxim Stepin</td><td>8 neighbours, 256-case table of copies and mixes</td><td>mixed</td><td>2, 3, 4</td><td>shaders</td><td>GPL 2+</td></tr>
+<tr><td><span class="swatch palette-purple"></span>2xScaleHQ, 4xScaleHQ</td><td>2005</td><td>guest(r)</td><td>a pixel mixed with its diagonal neighbours, then with the 4 beside it</td><td>mixed</td><td>2; 4</td><td>shaders</td><td>GPL 2+</td></tr>
+<tr><td><span class="swatch palette-blue"></span>DDT</td><td>2011 to 2016</td><td>Hyllian</td><td>triangles along the diagonal that fits</td><td>mixed</td><td>any</td><td>shaders</td><td>MIT</td></tr>
+<tr><td><span class="swatch palette-blue"></span>cut1, cut2, cut3</td><td>2025</td><td>Filippo Scognamiglio</td><td>triangles; cut2 and cut3 look for edges first</td><td>mixed</td><td>any</td><td>shaders</td><td>GPL 3+</td></tr>
+<tr><td><span class="swatch palette-gray"></span>RotSprite, Fast RotSprite (the enlargements)</td><td>2007; not found</td><td>Xenowhirl; Oleg Mekekechko</td><td>Scale2x three times; Scale3x once</td><td>picture’s</td><td>8; 3</td><td>shaders</td><td>as Scale2x and Scale3x</td></tr>
 </tbody>
 </table>
 </div>
@@ -288,6 +323,7 @@
   <h3>Pattern tables: hq2x, hq3x, hq4x and OmniScale</h3>
   <p class="meta">Maxim Stepin, 2003; Lior Halphon, 2016</p>
   <p>Written for the Super NES emulator ZSNES and released in July 2003. Each pixel is compared with its eight neighbours in YUV, which weighs brightness more; the 256 possible patterns of “close” and “different” choose, from a table its author worked out, how to mix the 4, 9 or 16 pixels it becomes. Long used in Nestopia, FCEUX, Snes9x and others. LGPL.</p>
+  <p><b>HQnX Smart</b> is the same filter with a different way of making the pattern: when none of the four corner neighbours is like the pixel, a neighbour counts as different only if it is also on the other side of the mean brightness of the nine pixels than the pixel is, so that a pixel that stands out from all its corners does not turn its whole neighbourhood into edges. EmuShell has it from PixelFilterJS, which calls it “Maxim Stepin’s High Quality nX Magnification (Smart Filter)”; no date or other source was found.</p>
   <p><b>Bœsch’s rewrite.</b> The reference code is long: the C library of the time had 12,201 lines for the three filters (2,809 for hq2x, 3,787 for hq3x, 5,233 for hq4x), a switch of 256 cases for each. On 21 June 2014 Clément Bœsch (ubitux), adding the filters to FFmpeg, published “Butchering HQX scaling filters”: he read out of the reference code which patterns trigger each of the ten interpolations, merged the patterns that differ only in pixels that do not matter, and ended with a chain of fourteen tests and a last case for the top left pixel of hq2x (macros give the other three pixels, and the same method gave hq3x and hq4x): 560 lines in FFmpeg, 21 times fewer. He did not ask Maxim Stepin. It is the same algorithm: the thresholds are the known ones (48, 7 and 6, for luminance and the two chromas), and SameBoy’s HQ2x, written two years later, is that code.</p>
   <p><b>OmniScale</b> was written by Lior Halphon for the Game Boy emulator SameBoy; its first version is dated 8 June 2016 (a beta in release 0.4 of 10 June; the redesigned one, which is the one here, in 0.5 of 1 July, and the first form lives on as “OmniScale Legacy”: see <a href="#sameboy">SameBoy’s other scalers</a>). Its own comments say it is derived from hqx’s pattern design, with these differences: the result is drawn as a picture that does not depend on resolution, so any factor works, whole or not; the approximations hqx made for 2×, 3× and 4× are refined into smoother gradients; quarters of a pixel can be interpolated in more ways; and when a pattern does not settle the question it looks at up to 16 pixels, not 9. SameBoy runs it in linear light, and so does EmuShell. MIT (the Expat licence).</p>
 </section>
@@ -311,7 +347,7 @@
 <section class="card palette-blue" id="xbr">
   <h3>The xBR family</h3>
   <p class="meta">Hyllian and Zenju, 2011 to 2015</p>
-  <p><b>xBR</b> (“scale by rules”), by Hyllian, works much as hqx does, by recognising patterns, but in two stages of rules, which cope better with anti-aliased lines and curves and keep textures sharp.</p>
+  <p><b>xBR</b> (“scale by rules”), by Hyllian, works much as hqx does, by recognising patterns, but in two stages of rules, which cope better with anti-aliased lines and curves and keep textures sharp. The 2× is the one of the xBR javascript port; the 3× and 4× are the kernels of PixelFilterJS, which make every pixel from four turns of one rule and blend the edges.</p>
   <p><b>xBRZ</b>, by Zenju (first release September 2012), is a rewrite in C++ with a rule set of its own that keeps details a few pixels large. EmuShell runs libretro’s “freescale” shader of it (DeSmuME team, with Hyllian’s vertex code), which makes any whole factor at once.</p>
   <p><b>Super-xBR</b> (Hyllian, 2015) returns to linear filters, but chooses their direction by xBR’s edge detection; two passes, here also with a smoothing third.</p>
 </section>
@@ -334,7 +370,87 @@
   <h3>Made for rotation: RotSprite and cleanEdge</h3>
   <p class="meta">2007 and 2022</p>
   <p><b>RotSprite</b> was posted by Xenowhirl on the Sonic Retro forum on 17 January 2007, to turn game sprites without blurring them. It enlarges a sprite eight times, in three doublings with something like Scale2x that looks for similar colours rather than equal ones, then shrinks and rotates it, choosing pixels instead of blending them. It is not in EmuShell.</p>
-  <p><b>cleanEdge</b>, by torcado (published 2022, MIT), is also made for rotating sprites without broken lines; it works as a plain scaler too, which is how EmuShell uses it. Lospec’s Pixel Art Rotator, a browser tool, offers exactly these two, RotSprite (credited to Xenowhirl, upscaling with Scale2x first) and cleanEdge, next to plain nearest-neighbour rotation, and says that none of them adds a colour.</p>
+  <p><b>cleanEdge</b>, by torcado (published 2022, MIT), is also made for rotating sprites without broken lines; it works as a plain scaler too, which is how EmuShell uses it. The chart draws no line from RotSprite to it: the two share an aim, not a method (RotSprite enlarges eight times, then shrinks; cleanEdge finds the lines and slopes and redraws them), and its page and shader name no predecessor. Lospec’s Pixel Art Rotator, a browser tool, offers exactly these two, RotSprite (credited to Xenowhirl, upscaling with Scale2x first) and cleanEdge, next to plain nearest-neighbour rotation, and says that none of them adds a colour.</p>
+</section>
+
+<section class="card palette-gray" id="pixelfilterjs">
+  <h3>What PixelFilterJS has, and how it compares</h3>
+  <p class="meta">daelsepara, 2019 on; looked at on 6 December 2026</p>
+  <p><b>PixelFilterJS</b> (Dael, MIT, 2019) is a page in AngularJS with 53 filters, each a JavaScript class that works on the whole picture in a worker: scalers, resamplers, CRT and LCD looks, colour and image filters, and a rotation and a flip. Their code comes from many places (Kreed’s 2xSaI, Maxim Stepin’s hqx, Hyllian’s xBR, Zenju’s xBRZ, Hawkynt’s variants of Snes9x’s EPX, libretro’s shaders, SameBoy’s) and carries its own colour test: with its “Color Threshold” switch on, colours that are close count as equal; EmuShell’s scalers compare exactly or by the thresholds of the algorithm they come from.</p>
+  <p>Every filter was run on the same pictures as EmuShell’s (<code>tools/pixelfilterjs-test.mjs</code> for the C scalers, <code>__pfjsCheck</code> and <code>__pfjsEffectCheck</code> for the shaders) and every output pixel compared. <b>EmuShell had</b> these, and this is how they compare:</p>
+  <div class="scroll">
+<table>
+<thead><tr><th>PixelFilterJS</th><th>EmuShell</th><th>Result</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td>epx 2x; 2xscl (FNES “2x Scaling”)</td><td>Scale2x (EPX)</td><td>identical, every picture</td><td>The FNES filter has EPX’s rule: three names for one algorithm.</td></tr>
+<tr><td>eagle</td><td>Eagle</td><td>identical, every picture</td><td></td></tr>
+<tr><td>2xsai, supersai, supereagle</td><td>the same three</td><td>identical on opaque pictures</td><td>With transparency PixelFilterJS mixes in the black of the transparent pixel, which halves the colour at the edge of a shape; EmuShell keeps the visible colour.</td></tr>
+<tr><td>hqnx 2, 3, 4 (threshold on)</td><td>hq2x, hq3x, hq4x</td><td>identical on 9 of 11 pictures</td><td>Different on the gradient and the transparent picture (a few hundred pixels in 88,000): near-equal colours, where the arithmetic of the colour test matters; not traced further. (PixelFilterJS’s 2× kernel has two slips: in case 111 and in one more, Interpolate2P2Q is called with three colours and three weights, so a pixel of the result comes out as the plain colour instead of the mix. The numbers here are with those two mended; they hardly show in hqnx’s own patterns, but in those of the Smart filter, which makes the cases hqnx seldom does.) With its threshold off every two colours that differ at all are different, which hqx never does.</td></tr>
+<tr><td>hqnxsmart 2, 3, 4 (threshold on)</td><td>HQ2x Smart, HQ3x Smart, HQ4x Smart</td><td>identical on 9 of 11 pictures, the same two as hqnx</td><td>The cases and mixes are hqnx’s; only the way the case is made differs, and that is what matches on every picture (the noise pictures among them, where a pixel is unlike all four corners).</td></tr>
+<tr><td>xbr 3x, 4x</td><td>xBR 3x, xBR 4x</td><td>identical on 11 of 11 pictures, with PixelFilterJS’s Y, U and V worked out in whole numbers; on 10 of 11 with its own</td><td>PixelFilterJS cuts the fraction off a double (parseInt(0.299 * r + 0.587 * g + 0.114 * b)), which for a grey or another exact value can come out a hair under the whole number and take one level too many: 3 pixels of 199,143 (3×) and 5 of 354,032 (4×) differ, on the gradient, by 1 to 4 levels. A card has no doubles, so EmuShell works the whole numbers out exactly.</td></tr>
+<tr><td>xbr 2x</td><td>xBR with blended edges</td><td>near: 398 of 88,508 pixels differ</td><td>316 of them on the transparent picture, 52 on the gradient, 30 on the other nine. Plain xBR (no blending) differs on every picture: PixelFilterJS always blends.</td></tr>
+<tr><td>epx 3x</td><td>Scale3x</td><td>different, 0.2% of pixels, by a lot</td><td>Its 3× mixes two or three neighbours into the corners; Scale3x copies.</td></tr>
+<tr><td>xbrz 2, 3</td><td>xBRZ</td><td>near: 5 to 6% of pixels, a mean of 3 to 5 levels</td><td>PixelFilterJS ports Zenju’s code; EmuShell runs the libretro shader of it.</td></tr>
+<tr><td>superxbr</td><td>Super-xBR</td><td>different, 36% of pixels</td><td></td></tr>
+<tr><td>omniscale</td><td>OmniScale</td><td>different, 11% of pixels</td><td>Its note says it uses Maxim Stepin’s colour test in place of SameBoy’s; EmuShell’s matches SameBoy’s shader.</td></tr>
+<tr><td>aascale, bilinears</td><td>Anti-aliased Scale2x, Scale4x, smooth bilinear</td><td>different (3 to 40% of pixels)</td><td>Ports of SameBoy’s shaders; EmuShell’s match SameBoy’s own, so theirs do not. Moved to the middle of the pixel, bilinears still differs by up to 66 levels: it mixes the colours as they are, EmuShell in linear light, as SameBoy does.</td></tr>
+<tr><td>crt, crth, lcd, lcdh</td><td>CRT, LCD</td><td>different, 97 to 99% of pixels</td><td>Also SameBoy’s; EmuShell’s match SameBoy’s own.</td></tr>
+<tr><td>nearest, magnify, bresenham, resizedda</td><td>Pixelated</td><td>identical at 2×, 3×, 4× and 5×; resizedda not at 3×</td><td>At 3× resizedda makes the columns 4, 3, 3, 3, 3 and 2 wide: the rounding of its algorithm.</td></tr>
+</tbody>
+</table>
+</div>
+  <p><b>EmuShell took</b> these (the shader scalers need a GPU renderer, like xBRZ):</p>
+  <div class="scroll">
+<table>
+<thead><tr><th>PixelFilterJS</th><th>EmuShell</th><th>Result</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>super2x, ultra2x, des (2x)</td><td>Super 2x, Ultra 2x, DES 2x</td><td>identical, every picture, on the three renderers</td><td>FNES’ filters (where from is not stated). Licence of the FNES code not found: the code is PixelFilterJS’s, which is MIT.</td></tr>
+<tr><td>bilinear+, bilinear++</td><td>Bilinear+, Bilinear+ with gamma</td><td>identical (colours)</td><td>PixelFilterJS lowers the alpha of every first pixel to 14/16 in the gamma form: left out.</td></tr>
+<tr><td>bicubic, lanczos</td><td>Bicubic, Lanczos 3</td><td>same formulas (a JavaScript version of each agrees with PixelFilterJS exactly, and with the shader to one level), but not the same pixels</td><td>PixelFilterJS puts the first and last pixel of the result on those of the picture (bicubic) and pixel r at r / K (Lanczos), which shifts the picture by up to half a pixel, truncates, and turns a value that should be 0 but is 1e-15 into 1 to 9 (parseInt); EmuShell centres like every scaler. Its bicubic also takes the wrong span for the first half pixel.</td></tr>
+<tr><td>sabr3</td><td>SABR</td><td>matches libretro’s sabr-v3.0.glsl to one level</td><td>PixelFilterJS’s port has three slips (the top row of its mask reads its y from x, its offsets are 1 / scale of a pixel, and p17 is p11’s), so EmuShell’s comes from the original; against PixelFilterJS’s it differs in 16% of pixels. Without the original’s 1.0004 stretch of the picture (which moves it up to 0.13 of a pixel).</td></tr>
+<tr><td>reverseaa, reverseaanr</td><td>Reverse AA, no ring</td><td>matches libretro’s reverse-aa.glsl to two levels</td><td>PixelFilterJS’s reverseaa is Feck’s C code for 2× (a vertical then a horizontal tilt); the shader adds the two, so they differ in 7% of the pixels, by up to 52 levels. No ring: libretro’s is Cg, so only compared with PixelFilterJS’s (9% of pixels).</td></tr>
+<tr><td>dotmask, retro-v2, bevel, zfast_crt (libretro)</td><td>Dot mask, Retro, Bevel, zfast CRT</td><td>dot mask and Retro identical to libretro’s shader; Bevel and zfast within one level</td><td>zfast’s own picture stretch of 1.0001 moves it by 0.03 of a pixel, which changes the scanlines by up to 13 levels at the edges; not copied.</td></tr>
+<tr><td>lqnx 2, 3, 4</td><td>LQ2x, LQ3x, LQ4x</td><td>identical, every picture and every one of the 256 cases</td><td>PixelFilterJS’s port is faithful to AdvanceMAME’s own C code (built with Emscripten and compared with it too, by tools/lq-check.mjs); EmuShell’s tables are read from AdvanceMAME 3.0’s lq2x.dat, lq3x.dat and lq4x.dat. Alpha counts as a fourth colour in both; the C original has none.</td></tr>
+<tr><td>epxb, epxc</td><td>EPX, variant B and C</td><td>identical</td><td>Snes9x’s variants as Hawkynt changed them. Snes9x’s licence allows non-commercial use only: taken all the same, as asked, and recorded in NOTICE.md.</td></tr>
+<tr><td>tv, tvzero, rgb</td><td>TV, TV (interlaced), Dot matrix</td><td>identical</td><td>The scale-4 forms.</td></tr>
+<tr><td>kuwahara</td><td>Kuwahara</td><td>identical except the red channel</td><td>PixelFilterJS turns brightness and colour back to red with 1.042, not 1.402: the reds are dull. EmuShell uses the standard.</td></tr>
+<tr><td>grayscale</td><td>Grey</td><td>identical</td><td></td></tr>
+<tr><td>gbgreen, supergameboy</td><td>Game Boy green, Super Game Boy</td><td>identical once their red and blue are swapped back</td><td>PixelFilterJS has the red and blue of both palettes the wrong way round (olive greens come out teal). EmuShell uses the published palettes (#0f380f #306230 #8bac0f #9bbc0f; #5a3921 #6b8c42 #7bc67b #ffffb5).</td></tr>
+<tr><td>bead, emboss</td><td>Bead, Emboss</td><td>identical to one level once PixelFilterJS reads the picture at the middle of a pixel</td><td>It reads it at the corner of every pixel of the result, x / size.</td></tr>
+<tr><td>neon, phosphor</td><td>Neon, Phosphor</td><td>Neon within one level on 98% of the pixels at the middle of a pixel and with the original’s scale of 1; Phosphor not comparable</td><td>PixelFilterJS’s phosphor takes the row from the whole picture, not from the row of a pixel (fmod(ppy, 1)), the phosphor stripes from the whole width, and leaves out the gamma of its input; EmuShell follows the Cg of Themaister.</td></tr>
+</tbody>
+</table>
+</div>
+  <p><b>Not taken:</b> an “HQ” and an “LQ” form of <code>2xPM</code> (ScummVM’s code, which EmuShell has, is the one form; no other source of it was found, and the archived page of its author could not be read), <code>advancemame</code> (a label for a blending EPX whose 2× never sets its fourth pixel, a slip, and whose origin is not given), and <code>flip</code> and <code>rotate</code>, which are neither scalers nor effects.</p>
+</section>
+
+<section class="card palette-gray" id="era">
+  <h3>The other scalers of the emulator era and after</h3>
+  <p class="meta">2003 to 2026</p>
+  <p>Scalers that are not in one of the families above, or that came out of them without making a family of their own, each with what it does, who made it and under which licence. The last column says whether EmuShell has it (and under what name in the Scaler menu).</p>
+  <div class="scroll">
+<table>
+<thead><tr><th>Scaler</th><th>Year</th><th>By</th><th>What it does</th><th>Licence</th><th>In EmuShell</th></tr></thead>
+<tbody>
+<tr><td>LQ2x, LQ3x, LQ4x</td><td>2003</td><td>AdvanceMAME, derived from Maxim Stepin’s hq3x</td><td>Compares the eight neighbours for equality and fills the result with copies and mixes from a table of 256 cases: hqx without the colour distances.</td><td>GPL 2+</td><td>LQ2x, LQ3x, LQ4x</td></tr>
+<tr><td>Edge 2x, 3x</td><td>by 2004</td><td>Eric A. Welsh</td><td>Finds the direction of each edge before anti-aliasing it; slow, as its author’s notes say.</td><td>GPL 3+ as ScummVM ships it</td><td>Edge 2x, 3x</td></tr>
+<tr><td>2xPM</td><td>by 2005</td><td>Pablo Medina; fixed for ScummVM by Johannes Schickel</td><td>Looks for runs of equal colours and corners in the 3×3 around a pixel and blends 1:1 or 3:1 where it finds one.</td><td>GPL 3+ as ScummVM ships it</td><td>2xPM</td></tr>
+<tr><td>ScaleHQ (2x, 4x)</td><td>2005</td><td>guest(r)</td><td>Mixes a pixel with its diagonal neighbours by how little the two across differ, then softens it with the four beside it. Not hqx.</td><td>GPL 2+</td><td>2xScaleHQ, 4xScaleHQ</td></tr>
+<tr><td>xSaL (2xSaL), xSoft (4xsoft)</td><td>2007</td><td>guest(r)</td><td>Soft relatives of 2xSaI: pixels a quarter away mixed along the diagonal that differs less; xSoft runs on a 2x enlargement.</td><td>GPL 2+</td><td>2xSaL, xSoft</td></tr>
+<tr><td>Scale2xPlus</td><td>2007</td><td>guest(r), after Andrea Mazzoleni</td><td>The four corners of Scale2x mixed bilinearly by the place in the pixel.</td><td>GPL</td><td>Scale2xPlus</td></tr>
+<tr><td>RotSprite, Fast RotSprite</td><td>2007; not found</td><td>Xenowhirl; Oleg Mekekechko, for Pixel Studio</td><td>Made for rotating sprites: enlarge (Scale2x three times; Scale3x once), rotate with nearest pixels, shrink. EmuShell has the enlargements only.</td><td>a program; no source licence found</td><td>RotSprite 8x, Fast RotSprite 3x</td></tr>
+<tr><td>xSoft (4xSoft, Smart deBlur)</td><td>2007; 2016</td><td>guest(r)</td><td>Soft 4x of a 2x enlargement: every result pixel a mix of the pixels around it at a half and a quarter of a pixel; the second pulls the result towards the lightest or darkest colour near it.</td><td>GPL 2+</td><td>xSoft, xSoft Smart deBlur</td></tr>
+<tr><td>DDT</td><td>2011 to 2016</td><td>Hyllian/Jararaca; after data-dependent triangulation (Su and Willis, 2004)</td><td>Cuts each block of pixels into triangles along the diagonal that fits and mixes inside them.</td><td>MIT</td><td>DDT</td></tr>
+<tr><td>Scale2k, 3k, 4k</td><td>2012</td><td>AdvanceMAME (Andrea Mazzoleni)</td><td>Scale2x’s comparisons, but blending instead of copying.</td><td>GPL 2+</td><td>Scale2k, 3k, 4k</td></tr>
+<tr><td>SABR</td><td>by 2012</td><td>Joshua Street</td><td>Grew from Hyllian’s xBR 3.7c: finds edges at 30, 45 and 60 degrees by brightness and blends along them.</td><td>GPL 2+</td><td>SABR</td></tr>
+<tr><td>Scale2xSFX, Scale3xSFX</td><td>2015</td><td>Sp00kyFox</td><td>Scale2x and Scale3x without their artefacts; the 3× also smooths 45° edges.</td><td>none stated in the files (taken all the same)</td><td>Scale2xSFX, Scale3xSFX</td></tr>
+<tr><td>cut (Cheap Upscaling Triangulation)</td><td>2025</td><td>Filippo Scognamiglio</td><td>Cuts every square of four pixels into two triangles along the diagonal that fits (cut1); cut2 first looks for edges around the square, cut3 follows them for up to 8 pixels.</td><td>GPL 3 or later (the files of libretro’s shader repository)</td><td>cut1, cut2, cut3</td></tr>
+<tr><td>MMPX-ADV</td><td>2025 to 2026</td><td>crashGG</td><td>Built on MMPX’s framework with rules of its own, 2× and 4×.</td><td>MIT</td><td>MMPX-ADV</td></tr>
+<tr><td>VectorScale</td><td>2026</td><td>Michael Bryniarski</td><td>Depixelizing Pixel Art traced and drawn on the graphics card for every picture.</td><td>free for any use (0BSD wording)</td><td>no</td></tr>
+<tr><td>AdvInterp 2x, 3x</td><td>not found</td><td>in DOSBox</td><td>Where Scale2x would copy a neighbour into a corner, it blends the neighbour with the pixel, 5 parts to 3.</td><td>GPL 2+</td><td>AdvInterp 2x, 3x</td></tr>
+</tbody>
+</table>
+</div>
 </section>
 
 <section class="card palette-gray" id="plain">
@@ -345,28 +461,14 @@
 </div>
 
 <h2 id="missing">What EmuShell does not have</h2>
-<p>Gathered by going through libretro’s shader collection, ScummVM, DOSBox, AdvanceMAME, Snes9x, SameBoy, Lospec’s Pixel Art Scaler and Wikipedia. It is not every scaler ever written, and presets and small variants are grouped. A year is that of the earliest trace found, or of the project’s repository for the newest. EmuShell is GPL 2 or later: MIT, 0BSD and GPL 2+ code fits as it is; GPL 3 code would mean using the whole under GPL 3; code with no stated licence cannot be copied without asking.</p>
+<p>Gathered by going through PixelFilterJS, libretro’s shader collection, ScummVM, DOSBox, AdvanceMAME, Snes9x, SameBoy, Lospec’s Pixel Art Scaler and Wikipedia. It is not every scaler ever written, and presets and small variants are grouped. A year is that of the earliest trace found, or of the project’s repository for the newest. EmuShell is GPL 2 or later: MIT, 0BSD and GPL 2+ code fits as it is; GPL 3 code would mean using the whole under GPL 3. Code with no stated licence, or only a non-commercial one, is taken all the same when it is asked for (Scale2xSFX, Scale3xSFX, the Snes9x variants of EPX), and marked so in the tables and in NOTICE.md: a licence is not what decides what the menu has.</p>
 <h3>Made for pixel art</h3>
 <div class="scroll">
 <table>
 <thead><tr><th>Scaler</th><th>Year</th><th>By</th><th>What it does</th><th>Licence</th></tr></thead>
 <tbody>
 <tr><td>Marching squares</td><td>1987 for the method; its use on pixel art not dated</td><td>the contour method of William Lorensen and Harvey Cline (marching cubes, SIGGRAPH 1987) in its 2D form; as a scaler, Lospec’s Pixel Art Scaler</td><td>Traces the boundary of each region of one colour with a table of the 16 ways the four corners of a cell can fall, and cuts the stairs of that boundary along 45° lines; only the picture’s colours, any scale. Lospec’s code is minified and names no author for it.</td><td>none seen (Lospec’s code); the method is not a licensed work</td></tr>
-<tr><td>LQ2×, 3×, 4×</td><td>2003</td><td>AdvanceMAME, derived from Maxim Stepin’s hq3x</td><td>Compares the 8 neighbours for equality, not distance; cheaper than hqx. AdvanceMAME added lq2x and lq3x in September 2003 (0.74.0) and lq4x the same month, and removed the effect in version 3.1 (January 2017): its changelog says “It was not really used. The scale2x and scale2k were faster and better.” (hq stayed, and xbr had come in 2012 as “better than hq”).</td><td>GPL 2+</td></tr>
-<tr><td>Edge 2×, 3×</td><td>by 2004</td><td>Eric A. Welsh</td><td>Finds the direction of each edge before anti-aliasing it; slow, as its author’s notes say.</td><td>GPL 3+ as ScummVM ships it</td></tr>
-<tr><td>xSoft, ScaleHQ, xSaL, Scale2xPlus</td><td>2005 to 2016</td><td>guest(r)</td><td>A family of shader filters; Scale2xPlus is a form of Scale2x.</td><td>GPL</td></tr>
-<tr><td>2xPM (HQ and LQ)</td><td>by 2005</td><td>Pablo Medina</td><td>Starts from Scale2x’s idea, looks at all 8 neighbours and blends; LQ is the faster one.</td><td>none seen on its page; ScummVM ships it under GPL 3+</td></tr>
-<tr><td>RotSprite</td><td>2007</td><td>Xenowhirl</td><td>Made for rotating sprites (see its history above).</td><td>released as a program; no source licence found</td></tr>
-<tr><td>DDT</td><td>2011 on</td><td>Hyllian; named for data-dependent triangulation (Su and Willis, 2004)</td><td>Shaders that fill each block of pixels as triangles along the diagonal that fits.</td><td>MIT, GPL 2+</td></tr>
-<tr><td>xBR’s other forms</td><td>2011 on</td><td>Hyllian</td><td>Its 3× and 4×, level 3 slopes and hybrids; EmuShell has two 2× forms.</td><td>MIT mostly</td></tr>
-<tr><td>Scale2k, 3k, 4k</td><td>2012</td><td>AdvanceMAME</td><td>Scale2x’s comparisons, but blending instead of copying.</td><td>GPL 2+</td></tr>
-<tr><td>SABR</td><td>by 2012</td><td>Joshua Street</td><td>Grew from Hyllian’s xBR 3.7c; anti-aliases the edges. A shader.</td><td>GPL 2+</td></tr>
-<tr><td>Scale2xSFX, Scale3xSFX</td><td>2015</td><td>Sp00kyFox</td><td>Scale2x and 3x without their artefacts; the 3× also smooths 45° edges. Shaders.</td><td>none stated in the files</td></tr>
-<tr><td>cut (cheap upscaling triangulation)</td><td>2022</td><td>Filippo Scognamiglio</td><td>A cheap triangulation made for retro games.</td><td>GPL 3 (its repository); MIT in libretro’s copy</td></tr>
-<tr><td>MMPX-ADV</td><td>2025 to 2026</td><td>crashGG</td><td>Built on MMPX’s framework with rules of its own, 2× and 4×.</td><td>MIT</td></tr>
-<tr><td>VectorScale</td><td>2026</td><td>Michael Bryniarski</td><td>Depixelizing Pixel Art traced and drawn on the graphics card for every picture.</td><td>free for any use (0BSD wording)</td></tr>
-<tr><td>AdvInterp 2×, 3×</td><td>not found</td><td>in DOSBox</td><td>Where Scale2x would copy a neighbour into a corner, it blends the neighbour with the pixel, 5 parts to 3; also at 3×.</td><td>GPL 2+</td></tr>
-<tr><td>Fast RotSprite</td><td>not found</td><td>Oleg Mekekechko, for Pixel Studio</td><td>RotSprite with a 3× enlargement in place of 8×.</td><td>not found</td></tr>
+<tr><td>xBR’s other forms</td><td>2011 on</td><td>Hyllian</td><td>Its 3× and 4× (PixelFilterJS has them as kernels of their own, 80 lines each), level 3 slopes and hybrids; EmuShell has two 2× forms.</td><td>MIT mostly</td></tr>
 </tbody>
 </table>
 </div>
@@ -390,8 +492,8 @@
 <ul>
 <li><b>Sharp-pixel filters</b>, which keep square pixels and soften only their borders: AANN (jimbo1qaz and wareya), pixellate (Fes), bandlimit-pixel (Themaister), sharp-shimmerless (zadpos), Inigo Quilez’s improved texture interpolation, pixel_aa, box_filter_aa, smootheststep. EmuShell’s Sharp scaling is a simple one of this kind.</li>
 <li><b>Keeping a blending scaler on the picture’s palette:</b> Lospec’s Pixel Art Scaler, a browser tool with eleven choices (nearest neighbour, cleanEdge, Scale2x and 3x, Eagle, marching squares, hqx, xBR, 2xSaI, Super 2xSaI, SuperEagle and OmniScale), says of each whether it keeps the original colours or blends new ones, and has a switch, “Restrict output to original colors”, that puts the colours of the blending ones back on the picture’s own palette. EmuShell marks the same difference in the table above but has no such switch. The tool’s hqx is js-hqx, its xBR is joseprio’s xBRjs and its SaI scalers are daelsepara’s PixelFilterJS (MIT); every one of the other choices is on this page.</li>
-<li><b>Resampling filters</b> of general picture scaling: bicubic, Catmull-Rom, Mitchell–Netravali, B-spline, Hermite, Lanczos, the splines, Jinc. EmuShell has bilinear and the browser’s smoothing only.</li>
-<li><b>Looks, not scalers:</b> the TV, RGB and scan modes of DOSBox, ScummVM’s dot matrix, the NTSC signal filters in Snes9x, CRT shaders. EmuShell has scanlines and an aperture grille, and SameBoy’s CRT, Flat CRT, LCD and Monochrome LCD, together in its Effects menu, drawn on top of the scaler (they draw the screen one pixel of it at a time, and match SameBoy’s own shaders to one level of a colour).</li>
+<li><b>Resampling filters</b> of general picture scaling: Mitchell–Netravali, B-spline, Hermite, the splines, Jinc. EmuShell has bilinear, Bicubic (the Catmull-Rom spline), Lanczos 3 and the browser’s smoothing.</li>
+<li><b>Looks, not scalers:</b> the TV, RGB and scan modes of DOSBox, ScummVM’s dot matrix, the NTSC signal filters in Snes9x, CRT shaders. EmuShell has scanlines and an aperture grille, and its Effects menu holds SameBoy’s CRT, Flat CRT, LCD and Monochrome LCD (they match SameBoy’s own shaders to one level of a colour), zfast CRT, a dot mask, Phosphor, TV, Bevel, Retro, Bead, a dot matrix, Neon, Emboss, Kuwahara, grey and the greens of the Game Boy and the Super Game Boy, all drawn on top of the scaler, one pixel of the screen at a time. Not taken: DOSBox’s and ScummVM’s own, the NTSC filters, crt-royale and the large CRT shaders.</li>
 </ul>
 <p>Scale4x is not named in the menu but is there: it is Scale2x run twice, which is what EPX at 4× does.</p>
 
@@ -403,6 +505,7 @@
 <li><code>__epxCheck</code>, in the same file, runs EmuShell’s EPX (the C scaler and the three shaders) on all 3,125 neighbourhoods of a pixel and its four neighbours, five colours, and compares it with the rule of the MacTech article and the rule of scale2x.it: 0 of 3,125 differ, for either rule, and the two rules do not differ from each other.</li>
 <li><code>__effectCheck</code>, in the same file, runs SameBoy’s four screen effects (unchanged in <code>tools/sameboy/</code>) in WebGL 2 beside EmuShell’s, on a game frame, blocks and noise, at five sizes of screen and on top of EPX at 2× and xBRZ at 3×, on all three renderers: within one level of a colour (two on a few hundred pixels at 1920×1080), except where a cell’s border falls exactly on the middle of a pixel of the screen (Monochrome LCD at 997×691: one row and one column) and along the rounded edge of the CRT on WebGPU.</li>
 <li><code>__sameboyCheck</code>, in the same file, runs SameBoy’s other shaders (kept unchanged in <code>tools/sameboy/</code>) in WebGL 2 beside EmuShell’s, on game frames, blocks and noise, and on all 6,561 arrangements of three colours around a pixel: EPX against Scale2x and Scale4x, 0 pixels differ; AAScale2x and AAScale4x, 0 at 2×, 4×, 6× and 8×; OmniScale, 0 of the 6,561 at 2× and 4×; Bilinear and Smooth Bilinear, by at most one level of colour; the Legacy shaders, at most 160 of 16 million pixels, where float noise decides a tie; Pixelated by up to 6 levels in dark channels beside bright ones, which SameBoy’s own shader does by up to 7 when its position is moved by 0.00002 of a pixel (linear light turns a tiny error near black into levels). At 3× only the pixels on the middle lines of each pixel differ, where SameBoy’s shader goes by the card’s rounding and EmuShell’s always takes the first side. The numbers are the same, or within a few pixels, on WebGL, WebGL 2 and WebGPU.</li>
+<li><code>tools/pixelfilterjs-test.mjs</code> runs the filters of PixelFilterJS (<code>tools/pixelfilterjs.mjs</code>, in a vm that holds only their Common.js) and EmuShell’s C scalers on the same pictures; <code>__pfjsCheck</code>, <code>__libretroCheck</code> and <code>__pfjsEffectCheck</code>, in <code>tools/scaler-gpu-check.js</code>, do the same for the shaders and the effects on the three renderers, and run libretro’s own shaders unchanged in WebGL 2 as the reference.</li>
 <li><code>tools/scalefx-hybrid-check.js</code> compares ScaleFX-Hybrid’s last pass with the original Cg pass.</li>
 <li><code>tools/hqx-compare.mjs</code> compares hq2x, hq3x and hq4x with the C library hqx 1.0.</li>
 </ul>
@@ -424,6 +527,9 @@
 <li><a href="https://en.wikipedia.org/wiki/Hqx_(algorithm)">Wikipedia, hqx</a>: dates and licence.</li>
 <li><a href="https://sourceforge.net/projects/xbrz/files/xBRZ">xBRZ on SourceForge</a>: its releases.</li>
 <li><a href="https://github.com/libretro/common-shaders">libretro common-shaders</a>: the shaders and their copyright lines (xBR 2011, xbrz-freescale, Super-xBR 2015, ScaleFX 2016).</li>
+<li><a href="https://github.com/libretro/glsl-shaders">libretro glsl-shaders</a>: the originals of SABR v3.0, Reverse AA, dot mask, zfast CRT, Bevel and Retro, run unchanged as the reference.</li>
+<li><a href="https://github.com/libretro/common-shaders">libretro common-shaders (Cg)</a>: Themaister’s Neon and Phosphor, Reverse AA with no ring.</li>
+<li><a href="https://lospec.com/palette-list/links-awakening-sgb">Lospec, Link’s Awakening SGB</a>: the four colours of the Super Game Boy effect (#5a3921 #6b8c42 #7bc67b #ffffb5).</li>
 <li><a href="https://kdepepo.wordpress.com/2012/08/15/reverse-antialiasing-for-image-scaling/">Reverse Antialiasing for Image Scaling</a>: August 2012.</li>
 <li><a href="https://forums.libretro.com/t/reverse-antialiasing-shader/118">libretro forums, Reverse Antialiasing Shader</a>: Hyllian’s shader, September 2012.</li>
 <li><a href="https://casual-effects.com/research/McGuire2021PixelArt/index.html">MMPX</a>: the paper’s page.</li>
@@ -441,7 +547,7 @@
 <li><a href="https://sameboy.github.io/scaling/">SameBoy, scaling filters</a>: OmniScale; SameBoy’s releases date it to June 2016.</li>
 <li><a href="https://lospec.com/pixel-art-scaler/">Lospec, Pixel Art Scaler</a>: a browser tool with eleven scaling choices, each said to keep the colours or blend new ones, and a switch to restrict the output to the original colours; read on 6 December 2026.</li>
 <li><a href="https://lospec.com/pixel-art-rotator">Lospec, Pixel Art Rotator</a>: nearest, RotSprite and cleanEdge, none of which adds a colour.</li>
-<li><a href="https://github.com/daelsepara/PixelFilterJS">daelsepara, PixelFilterJS</a>: the source Lospec gives for 2xSaI, Super 2xSaI and SuperEagle; MIT, “Pixel Filtering/Scaling in AngularJS”.</li>
+<li><a href="https://github.com/daelsepara/PixelFilterJS">daelsepara, PixelFilterJS</a>: the source Lospec gives for 2xSaI, Super 2xSaI and SuperEagle, and 53 filters in all, which EmuShell ran beside its own; MIT, “Pixel Filtering/Scaling in AngularJS”.</li>
 <li><a href="https://en.wikipedia.org/wiki/Marching_squares">Wikipedia, Marching squares</a>: the contour algorithm, 2D relative of marching cubes (Lorensen and Cline, SIGGRAPH 1987, per Wikipedia’s marching cubes article).</li>
 <li><a href="https://github.com/LIJI32/SameBoy/tree/master/Shaders">SameBoy, Shaders/</a>: the twelve scaling shaders and four screen effects (EmuShell has all but HQ2x); the history of each file gives the dates above (commits 8d59bfc of 28 April 2016, 52afba2, 6f73ee0, 8733b87).</li>
 <li><a href="https://blog.pkh.me/p/19-butchering-hqx-scaling-filters.html">Butchering hqx scaling filters</a>: Clément Bœsch, 21 June 2014: how hqx was read out of its 12,201 lines of C; the article SameBoy’s HQ2x.fsh names as its source.</li>
