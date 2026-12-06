@@ -332,7 +332,7 @@ void main() {
     }
     // the cascade: 4x = 2x of the 2x result, 8x = 2x of the 4x result (for the scalers that make 2x)
     for (const name of names) {
-      if (['xbrz', 'cleanedge', 'omniscale', 'sbbilinear', 'sbsmooth', 'sbsharp', 'sbaa2x', 'sbaa4x', 'sblegacy', 'sbaalegacy', 'sbhq2x'].includes(name)) continue;   // they make their size at once
+      if (['xbrz', 'cleanedge', 'omniscale', 'sbbilinear', 'sbsmooth', 'sbsharp', 'sbaa2x', 'sbaa4x', 'sblegacy', 'sbaalegacy'].includes(name)) continue;   // they make their size at once
       for (const p of pics) {
         const r2 = await rend.scaleOnly(p.px, name, 2);
         const r4 = await rend.scaleOnly(p.px, name, 4);
@@ -423,8 +423,8 @@ void main() {
   }
 
   // The effects of EmuShell against SameBoy's own shaders (the text of tools/sameboy/*.fsh in `sources`, by name: CRT, FlatCRT, LCD, MonoLCD).  Each of `cases` is
-  // { effect: 'crt' | 'flatcrt' | 'lcd' | 'monolcd', ow, oh, scaler?, scale? }: the renderer draws the 320x200 picture through the effect at ow x oh pixels (instead of a
-  // scaler: SameBoy's own way), or, with a scaler and its scale, the scaler's result (on top of it: the effect then sees 320*scale x 200*scale cells), and SameBoy's shader
+  // { effect: 'crt' | 'flatcrt' | 'lcd' | 'monolcd', ow, oh, scaler?, scale? }: the renderer draws the 320x200 picture through the effect at ow x oh pixels (with a browser
+  // filter as the scaler: what SameBoy's own effects see), or, with a scaler and its scale, the scaler's result (the effect then sees 320*scale x 200*scale cells), and SameBoy's shader
   // is run on the same picture (or the scaler's result) at that size.  The report says, per kind of picture, how many pixels differ, by more than one level, and by how
   // much at most; the 4 pixels along the edge of the CRT's corners are where a derivative (fwidth) is taken, and may differ by the card's own arithmetic.
   //   await window.__effectCheck('webgl2', { sources: { LCD: <text> }, cases: [{ effect: 'lcd', ow: 1280, oh: 800 }] })
