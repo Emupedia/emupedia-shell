@@ -33,10 +33,9 @@ Plain ES modules: nothing to build or bundle for the page.
 ## What it does
 
 - **Picture:** a 320x200 paletted screen on a 2D canvas, WebGL, WebGL 2 or WebGPU; pixel-art scalers (MMPX, EPX, Scale3x, xBR, HQ2x/3x/4x, Eagle,
-  the 2xSaI family, cleanEdge, xBRZ, OmniScale and SameBoy's other scalers, Super-xBR, ScaleFX, Depixelizing Pixel Art); scanlines and aperture grille; SameBoy's screen effects (CRT, Flat CRT, LCD, Monochrome LCD: instead of the scaler or on
-  top of it); shapes, widescreen filler,
+  the 2xSaI family, cleanEdge, xBRZ, OmniScale and SameBoy's other scalers, Super-xBR, ScaleFX, Depixelizing Pixel Art); scanlines and aperture grille; SameBoy's screen effects (CRT, Flat CRT, LCD, Monochrome LCD, on top of the scaler); shapes, widescreen filler,
   brightness, frame rate counter; lighter settings on a phone that cannot keep up.
-  Where each scaler comes from, how they are related, what each does with the same picture and which ones EmuShell does not have: [`docs/scaler-family.html`](docs/scaler-family.html) (open it in a browser).
+  The Scaler list of the settings is grouped by family (one row for each: it opens the scalers of that family). Where each scaler comes from, how they are related, what each does with the same picture and which ones EmuShell does not have: [`docs/scaler-family.html`](docs/scaler-family.html) (open it in a browser).
 - **Game bar and settings:** capture mouse, widescreen, shape, volume, fullscreen; a settings panel with Game, Video, Sound, Controls, User
   Interface, How to play and About; UI Scale, bar position, minimal bar; export and import of saves and settings; key and mouse button remapping.
 - **Input:** keyboard and mouse as a DOS PC gives them, pointer lock (asked for with raw movement, `unadjustedMovement`, where the browser has it: Chrome on Windows
