@@ -38,7 +38,10 @@ Plain ES modules: nothing to build or bundle for the page.
   Where each scaler comes from, how they are related, what each does with the same picture and which ones EmuShell does not have: [`docs/scaler-family.html`](docs/scaler-family.html) (open it in a browser).
 - **Game bar and settings:** capture mouse, widescreen, shape, volume, fullscreen; a settings panel with Game, Video, Sound, Controls, User
   Interface, How to play and About; UI Scale, bar position, minimal bar; export and import of saves and settings; key and mouse button remapping.
-- **Input:** keyboard and mouse as a DOS PC gives them, pointer lock, and touch controls (virtual joystick, buttons, an on-screen keyboard).
+- **Input:** keyboard and mouse as a DOS PC gives them, pointer lock, and touch controls (virtual joystick, buttons, an on-screen keyboard). While the game
+  runs, closing or reloading the page by accident (Ctrl+W, F5, the cross of the tab) makes the browser ask first; in fullscreen, where Chrome and Edge hand a page
+  every shortcut but F11, Ctrl+W does not close it at all. *Ask before closing the page* in the settings turns this off. (A page cannot stop Ctrl+W in an ordinary
+  tab: the browser keeps it for itself.)
 
 ## Using it
 

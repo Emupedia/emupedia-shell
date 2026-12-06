@@ -88,7 +88,7 @@ export function createInput(core, video, game, onGesture) {
     if (want === 'joystick') prefs.set('steer', 'joystick');
     else if (touch?.shown) prefs.set('steer', want === 'touch' ? 'touch' : 'device');
     if (want === 'joystick' || control === shownControl) { updateControlUi(); el.canvas.focus(); return; }       // the game's own choice stays
-    if (!(await game.steering.set(control))) { location.reload(); return; }          // (not at once, also in a mission: the game reads it when it starts)
+    if (!(await game.steering.set(control))) { core.reload(); return; }          // (not at once, also in a mission: the game reads it when it starts)
     updateControlUi();
     el.canvas.focus();
   });
