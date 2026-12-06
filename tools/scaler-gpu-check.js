@@ -15,13 +15,14 @@
 // the comment before it at the end of this file (it needs no C scaler: the cascade of runs is checked against the shader itself, cleanEdge against its
 // own shader at that factor).  OmniScale, which has no C version either, is checked the same way against SameBoy's own shader:
 //
-//   await window.__scaleCheck('webgl2', { names: ['omniscale'], scales: [2, 3, 4, 6, 8], originalOmniscale: <the text of tools/omniscale-original.glsl> })
+//   await window.__scaleCheck('webgl2', { names: ['omniscale'], scales: [2, 3, 4, 6, 8], originalOmniscale: <the text of tools/sameboy/OmniScale.fsh> })
 //
 // The report then has, for every scale, how many pixels differ from the original (omni.differing), by more than one level in a channel (omni.over1; the
 // original and the page raise colours to a power with different rounding) and by how much at most, and how many of those lie off the middle lines of the
 // pixels (omni.offMiddle, and omni.offMiddleOver1 for those by more than one level: for an odd scale the middle of a pixel is exactly at the half, where
 // the original's own rounding decides which side it is on, so the pixels on the middle lines may differ by a lot and the others should not).
-// Pictures with transparency are left out: the original has none.
+// Pictures with transparency are left out: the original has none.  The other scalers of SameBoy (tools/sameboy/) are compared with EmuShell's by
+// `__sameboyCheck`, at the end of this file.
 //
 // __gpuCheck returns, for every scaler, how many pixels of how many differ from the C result on each kind of picture:
 //   game     frames of the game as they are on the screen now (a few, 700 ms apart)
@@ -122,11 +123,11 @@
   }
   const countDiff = (a, b) => { let n = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) n++; return n; };
 
-  // SameBoy's OmniScale (tools/omniscale-original.glsl) in the wrapper of its MasterShader.fsh: the picture read in linear light (to the power of 2.2),
-  // the result written with the power of 1 / 2.2, no frame blending.  The shader is told the place in the picture of the pixel it makes (the position
-  // is fragCoord / output size; SameBoy turns it upside down for its own orientation, which is not needed here) and the sizes; the result is K times
-  // the picture, 0xAABBGGRR pixels, row 0 first.
-  function makeOmniscaleRunner(source, K) {
+  // One of SameBoy's own shaders (tools/sameboy/*.fsh, unchanged) in the wrapper of its MasterShader.fsh: the picture read in linear light (to the power
+  // of 2.2, or of `gamma`: 1 leaves the colours as they are), the result written with the power of 1 / gamma, no frame blending.  The shader is told the
+  // place in the picture of the pixel it makes (the position is fragCoord / output size; SameBoy turns it upside down for its own orientation, which is
+  // not needed here) and the sizes; the result is K times the picture, 0xAABBGGRR pixels, row 0 first.
+  function makeSameboyRunner(source, K, gamma = 2.2) {
     const canvas = document.createElement('canvas');
     canvas.width = W * K; canvas.height = H * K;
     const gl = canvas.getContext('webgl2', { antialias: false, preserveDrawingBuffer: true, alpha: true, premultipliedAlpha: false });
@@ -138,13 +139,16 @@ precision highp sampler2D;
 uniform sampler2D image;
 uniform vec2 output_resolution;
 out vec4 frag_color;
+#define equal(x, y) ((x) == (y))
+#define inequal(x, y) ((x) != (y))
 #define STATIC
-#define GAMMA (2.2)
+#define GAMMA (${gamma.toFixed(2)})
 vec4 _texture(sampler2D t, vec2 pos) { return pow(texture(t, pos), vec4(GAMMA)); }
 vec4 texture_relative(sampler2D t, vec2 pos, vec2 offset) {
   vec2 input_resolution = vec2(textureSize(t, 0));
   return _texture(t, (floor(pos * input_resolution) + offset + vec2(0.5, 0.5)) / input_resolution);
 }
+#define texture _texture
 ${source}
 void main() {
   vec2 position = gl_FragCoord.xy / output_resolution;
@@ -177,7 +181,7 @@ void main() {
     gl.useProgram(prog);
     gl.uniform1i(gl.getUniformLocation(prog, 'image'), 0);
     gl.uniform2f(gl.getUniformLocation(prog, 'output_resolution'), W * K, H * K);
-    return (px) => {
+    const run = (px) => {
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(px.buffer, px.byteOffset, px.byteLength));
       gl.viewport(0, 0, W * K, H * K);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -185,22 +189,25 @@ void main() {
       gl.readPixels(0, 0, W * K, H * K, gl.RGBA, gl.UNSIGNED_BYTE, raw);
       return new Uint32Array(raw.buffer);
     };
+    run.dispose = () => { const lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext(); };
+    return run;
   }
   // how two results differ: pixels at all, pixels by more than one level in some channel, the largest difference, and how many of the differing ones are
   // off the middle lines of their picture pixel (for an odd scale; for an even one every difference is off them)
-  function omniscaleDiff(a, b, K) {
+  function diffStats(a, b, K) {
     const mid = K % 2 ? (K - 1) / 2 : -1, width = W * K;
-    let differing = 0, over1 = 0, max = 0, offMiddle = 0, offMiddleOver1 = 0;
+    let differing = 0, over1 = 0, max = 0, offMiddle = 0, offMiddleOver1 = 0, first = null;
     for (let i = 0; i < a.length; i++) {
       if (a[i] === b[i]) continue;
       differing++;
+      if (!first) first = { x: i % width, y: Math.floor(i / width), ours: a[i].toString(16), theirs: b[i].toString(16) };
       let m = 0;
       for (let sh = 0; sh < 32; sh += 8) m = Math.max(m, Math.abs(((a[i] >>> sh) & 255) - ((b[i] >>> sh) & 255)));
       if (m > 1) over1++;
       if (m > max) max = m;
       if ((i % width) % K !== mid && Math.floor(i / width) % K !== mid) { offMiddle++; if (m > 1) offMiddleOver1++; }
     }
-    return { differing, over1, max, offMiddle, offMiddleOver1 };
+    return { differing, over1, max, offMiddle, offMiddleOver1, first };
   }
 
   window.__gpuCheck = async function gpuCheck(rendererName, { names = Object.keys(IDS), games = 6, seed = 1, originalGlsl = '' } = {}) {
@@ -305,8 +312,8 @@ void main() {
           cell.size = `${out.length / (W * H * scale * scale)}`;
           cell.hashes.push(fnv(out));
           if (name === 'omniscale' && originalOmniscale && p.kind !== 'hud' && p.kind !== 'alpha') {
-            omniscaleRun = omniscaleRun || makeOmniscaleRunner(originalOmniscale, scale);
-            const d = omniscaleDiff(out, omniscaleRun(p.px), scale);
+            omniscaleRun = omniscaleRun || makeSameboyRunner(originalOmniscale, scale);
+            const d = diffStats(out, omniscaleRun(p.px), scale);
             const o = cell.omni || (cell.omni = { pictures: 0, pixels: 0, differing: 0, over1: 0, max: 0, offMiddle: 0, offMiddleOver1: 0 });
             o.pictures++; o.pixels += out.length; o.differing += d.differing; o.over1 += d.over1; o.offMiddle += d.offMiddle; o.offMiddleOver1 += d.offMiddleOver1; o.max = Math.max(o.max, d.max);
           }
@@ -325,7 +332,7 @@ void main() {
     }
     // the cascade: 4x = 2x of the 2x result, 8x = 2x of the 4x result (for the scalers that make 2x)
     for (const name of names) {
-      if (['xbrz', 'cleanedge', 'omniscale'].includes(name)) continue;
+      if (['xbrz', 'cleanedge', 'omniscale', 'sbbilinear', 'sbsmooth', 'sbsharp', 'sbaa2x', 'sbaa4x', 'sblegacy', 'sbaalegacy', 'sbhq2x'].includes(name)) continue;   // they make their size at once
       for (const p of pics) {
         const r2 = await rend.scaleOnly(p.px, name, 2);
         const r4 = await rend.scaleOnly(p.px, name, 4);
@@ -339,6 +346,103 @@ void main() {
           cell8.cascade += countDiff(r8, again8);
         }
       }
+    }
+    return report;
+  };
+
+  // All of SameBoy's scalers against EmuShell's: every one of `cases` makes the result of EmuShell's scaler `ours` (on this renderer, at `scale`) and that of
+  // SameBoy's own shader `theirs` (the text of tools/sameboy/<theirs>.fsh in `sources`, run unchanged in WebGL 2 in the wrapper of its MasterShader.fsh) for
+  // the same pictures, and counts the pixels that differ.  `ours` may be left out for a case that only runs SameBoy's shader (the counts are then of it
+  // against a second shader, `theirs2`).  `gamma` (default 2.2, as SameBoy has it) and `replace` ([[text, new text]]: constants of the shader) make the variants
+  // that find out where a difference comes from.  Only pictures without transparency (SameBoy has none): frames of the game, blocks of a few colours, noise.
+  //   await window.__sameboyCheck('webgl2', { sources: { Scale2x: <text> }, cases: [{ ours: 'epx', scale: 2, theirs: 'Scale2x' }] })
+  // Per case and kind of picture: pixels (all), differing, over1 (by more than one level in some channel), max (the largest difference in a channel), and
+  // offMiddle / offMiddleOver1 (those off the middle lines of the picture pixels: for an odd scale the shader's choice of side is there exactly at the tie).
+  // Every way the eight neighbours of a pixel can be one of three colours (3^8 = 6561 pictures of 3x3 pixels, the centre always the first colour), tiled in
+  // a picture of 320x200: what a scaler of the HQ kind decides from, with nothing else in the way (no thresholds that matter: the colours are far apart in
+  // every component).  `letters` of a test is its neighbours in reading order, the centre left out.
+  const PATTERN_COLOURS = [0xff3264c8, 0xffdca01e, 0xffb42878];                       // 0xAABBGGRR: (200,100,50), (30,160,220), (120,40,180)
+  function makePatternPicture() {
+    const px = new Uint32Array(W * H).fill(PATTERN_COLOURS[0]), tests = [], across = Math.floor(W / 3);
+    for (let n = 0; n < 6561; n++) {
+      const x0 = (n % across) * 3, y0 = Math.floor(n / across) * 3;
+      let letters = '', v = n;
+      for (let k = 0; k < 9; k++) {
+        const c = k === 4 ? 0 : v % 3;
+        if (k !== 4) v = Math.floor(v / 3);
+        px[(y0 + Math.floor(k / 3)) * W + x0 + (k % 3)] = PATTERN_COLOURS[c];
+        if (k !== 4) letters += 'ABC'[c];
+      }
+      tests.push({ x: x0 + 1, y: y0 + 1, letters });
+    }
+    return { px, tests };
+  }
+  // how the results of two scalers for the pattern picture differ, per test: a test differs when any of the K x K pixels of its centre differs by more than one
+  // level; `cells` counts the differing pixels by their place in the K x K of the centre (row by row, row 0 of the picture first)
+  function patternDiff(a, b, K, tests) {
+    const width = W * K, bad = [], cells = new Array(K * K).fill(0);
+    for (const t of tests) {
+      let worst = 0;
+      for (let j = 0; j < K; j++) {
+        for (let i = 0; i < K; i++) {
+          const o = (t.y * K + j) * width + t.x * K + i;
+          let w = 0;
+          for (let sh = 0; sh < 32; sh += 8) w = Math.max(w, Math.abs(((a[o] >>> sh) & 255) - ((b[o] >>> sh) & 255)));
+          if (w > 1) cells[j * K + i]++;
+          worst = Math.max(worst, w);
+        }
+      }
+      if (worst > 1) bad.push({ letters: t.letters, worst, x: t.x, y: t.y });
+    }
+    bad.cells = cells;
+    return bad;
+  }
+
+  window.__sameboyCheck = async function sameboyCheck(rendererName, { sources, cases, games = 3, seed = 1 } = {}) {
+    const raptor = window.__raptor;
+    const rend = await raptor.makeRenderer(rendererName);
+    if (!rend) return { error: `no ${rendererName} renderer here` };
+    const pics = [...(await gamePictures(games)), ...makePictures(rng(seed)).filter((p) => p.kind === 'blocks' || p.kind === 'noise')];
+    const report = {};
+    for (const c of cases) {
+      const label = c.label || `${c.ours || c.theirs2}@${c.scale} vs ${c.theirs}`;
+      const prepare = (name) => {
+        let text = sources[name];
+        if (!text) throw new Error(`no source for ${name}`);
+        for (const [from, to] of c.replace || []) text = text.split(from).join(to);
+        return makeSameboyRunner(text, c.scale, c.gamma || 2.2);
+      };
+      let theirs, other;
+      if (c.vsC) {                                        // not SameBoy's shader: the C scaler of the game's module (scaler id c.vsC, the same as the shader's)
+        const M = raptor.module;
+        theirs = (px) => { new Uint32Array(M.HEAPU8.buffer, M._wasm_scale_input(1), W * H).set(px); const o = M._wasm_scale_run(1, c.vsC); return new Uint32Array(M.HEAPU8.buffer.slice(o, o + W * H * c.scale * c.scale * 4)); };
+      } else try { theirs = prepare(c.theirs); other = c.theirs2 ? makeSameboyRunner(sources[c.theirs2], c.scale, c.gamma || 2.2) : null; } catch (e) { report[label] = { error: String(e && e.message || e) }; continue; }
+      const row = {};
+      if (c.patterns) {                                   // the 6561 patterns of the neighbours instead of pictures
+        const pat = makePatternPicture();
+        let mine;
+        try { mine = other ? other(pat.px) : await rend.scaleOnly(pat.px, c.ours, c.scale); } catch (e) { row.error = String(e && e.message || e); report[label] = row; if (theirs.dispose) theirs.dispose(); continue; }
+        const ref = theirs(pat.px);
+        const bad = patternDiff(mine, ref, c.scale, pat.tests);
+        row.patterns = { tests: pat.tests.length, differing: bad.length, cells: bad.cells, examples: bad.slice(0, c.examples || 6).map((b) => `${b.letters.slice(0, 3)}/${b.letters.slice(3, 5)}/${b.letters.slice(5)} (${b.worst})`) };
+        if (c.dump && bad.length) {                       // the K x K pixels of the first test that differs, from both (hex colours, row by row)
+          const t = bad[0], K = c.scale, grab = (a) => Array.from({ length: K }, (_, j) => Array.from({ length: K }, (_, i) => a[(t.y * K + j) * W * K + t.x * K + i].toString(16)).join(' '));
+          row.patterns.dump = { letters: t.letters, ours: grab(mine), theirs: grab(ref) };
+        }
+        report[label] = row;
+        if (theirs.dispose) theirs.dispose();
+        continue;
+      }
+      for (const p of pics) {
+        let mine;
+        try { mine = other ? other(p.px) : await rend.scaleOnly(p.px, c.ours, c.scale); } catch (e) { row.error = String(e && e.message || e); break; }
+        const d = diffStats(mine, theirs(p.px), c.scale);
+        const cell = row[p.kind] || (row[p.kind] = { pictures: 0, pixels: 0, differing: 0, over1: 0, max: 0, offMiddle: 0, offMiddleOver1: 0 });
+        cell.pictures++; if (d.first && !cell.first) cell.first = d.first; cell.pixels += mine.length; cell.differing += d.differing; cell.over1 += d.over1; cell.offMiddle += d.offMiddle; cell.offMiddleOver1 += d.offMiddleOver1; cell.max = Math.max(cell.max, d.max);
+      }
+      report[label] = row;
+      if (theirs.dispose) theirs.dispose();
+      if (other && other.dispose) other.dispose();
     }
     return report;
   };
