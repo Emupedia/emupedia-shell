@@ -19,7 +19,7 @@ adds it as a git submodule, gives it its own menu rows, texts and data, and keep
 
 ![EmuShell's settings panel, open at Video, over a running mission](screenshots/settings.png)
 
-*The settings panel over a running game: renderer, frame rate, shape, scale, scaler, scanlines, effects and brightness, each with its explanation. The game bar is
+*The settings panel over a running game: renderer, frame rate, shape, scale, scaler, effects (the scanlines and the screen effects) and brightness, each with its explanation. The game bar is
 along the bottom.*
 
 ![EmuShell's touch controls on a phone](screenshots/touch.png)
