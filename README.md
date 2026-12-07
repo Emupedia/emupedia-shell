@@ -140,11 +140,13 @@ shell.stop();                           // when it ends
 | `canvas` | The game's canvas (required). It is moved into the stage's frame, made focusable, and sized to fill it. |
 | `volumes` | The game's own volumes: `[{ id, label, help, dflt (0 to 100), get(), set(v) }]`. Each gets a slider in the Sound section under the master volume, set from `get()` when the shell is made, and `set(v)` is called as it moves (`volumes.js`). |
 | `keys` | A game that keeps its own key bindings (Half-Life 1's engine: a key does one command) gives a provider, and Controls gets Redefine keyboard keys and, with `mouse`, Redefine mouse buttons (shape below). |
+| `picture` | A game that can be told the size to draw its picture at, `{ size(width, height) }`, gets Picture size in the Video section (below). `size` is called with whole pixels. |
 | `fullscreenKeys` | The keys the browser is asked to give the game in fullscreen (Keyboard Lock): `['Escape']` unless the game says otherwise. A game played with Ctrl and a letter adds `KeyW`, `KeyT` and `KeyN`, the letters the browser keeps for tabs and windows. |
 | `sdl` | `true` for an Emscripten and SDL2 game: installs the SDL kit (below), and the shell's master volume and mute are set on the game's sound. Call it before the game starts. |
 
 The settings panel lists only what the game has. A game with its own canvas has no scaler, steering or keys of an INI file yet, so its first list is the game's own section (if
-`bar.menu.game` gives one), Sound, User Interface and About; Video, Controls and How to play appear when the model has something to put in them. The stage has no Capture mouse,
+`bar.menu.game` gives one), Video (Effects and Brightness, and Picture size with `picture`), Sound, User Interface and About; Controls and How to play appear when the model has
+something to put in them. The stage has no Capture mouse,
 Widescreen filler or Shape button: the game owns the pointer lock. Keys typed in the bar and its panel, and the release of the mouse button over them, are stopped on the stage
 before they bubble up to `window`, where an SDL game listens, so that they do not move the player.
 
@@ -169,6 +171,19 @@ keys: {
 A click on a row waits for the next key, and that key (and its release) goes to the bar and not to the game. A key does one thing: a key another action had is taken from it, and the
 screen says so. Esc leaves the wait, and Leave this key empty clears the row.
 
+**Screen effects, Picture size and Brightness** (`canvas-video.js` has the controls and their texts, `display.js` draws the effects, `picture-size.js` the sizes). Every game with its own
+canvas gets Effects (Off and the 19 effects of `effect-shaders.js`, in four groups) and Brightness (50 to 200 percent, 100 by default, a CSS filter on the canvas that shows, none at 100).
+With an effect chosen, `display.js` (imported then, with `effect-shaders.js`: a game whose player never chooses one downloads neither) puts a WebGL2 canvas over the game's, below the bar,
+and in each animation frame copies the game's canvas into a texture and draws the effect. The game's context needs no change, but the game must draw from a `requestAnimationFrame`
+loop that asked for its frame before the display did (an Emscripten main loop does), because a WebGL canvas that keeps no picture is empty once the browser has shown it. The game's
+canvas stays in the layout with the keyboard focus and the pointer lock but is not painted (`opacity: 0`) while the display shows, and the display takes no pointer events. With no effect
+there is no display canvas and nothing is copied. The pixels of the game's canvas are the cells of an effect, so the effects that draw cells (the CRT, LCD and handheld ones) show
+little when the game draws at the size of the window: that is what `picture` is for. With it the player chooses Full, Half, Third or Quarter of the window; the shell calls
+`picture.size(width, height)` with the frame's box in device pixels over the divisor, and the page calls `shell.picture.apply()` once the game is up (Full asks nothing until another size
+was chosen). A game that takes the size of the window again when the window changes (the Xash3D engine does) is told again 100 ms after the frame's box stops changing. The smaller picture
+is stretched with sharp pixels. The choices are kept as `<id>.effect`, `<id>.picturesize` and `<id>.brightness`. What an effect costs on a real graphics card is measured by the
+one-time script `wasm/bench-effects.mjs` of the Half-Life page.
+
 **The SDL kit** (`web/sdl/`, used by `sdl: true`, taken from the Half-Life 1 page) makes three things right that an Emscripten and SDL2 game gets wrong in a browser:
 - `audio.js`: the game's `ScriptProcessorNode` is made to ask the browser for buffers of 2048 frames and the game gets the two 1024-frame pieces it asked for, so a page that is busy for
   up to twice as long no longer leaves holes in the sound; the game's output goes through a `GainNode`, which is what the master volume and mute set.
@@ -180,13 +195,13 @@ screen says so. Esc leaves the wait, and Leave this key empty clears the row.
 
 - `createShell`: the picture is 320x200: the scalers' sizes are fixed to it (`SC_MAXW`, `SC_MAXH` in C; `PICTURE_W`, `PICTURE_H` in the shaders).
 - `createShell`: keys and the key names are those of a PC (set 1 scancodes).
-- `createCanvasShell`: no scalers, renderers, scanlines or screen effects yet, no touch controls, no Capture mouse button, and a game's keys are remapped only through a `keys` provider (no INI file, no scancodes).
+- `createCanvasShell`: no scalers, renderers or scanlines (it has the screen effects and Brightness), no touch controls, no Capture mouse button, and a game's keys are remapped only through a `keys` provider (no INI file, no scancodes).
 
 ## Folders
 
 | Folder | Contents |
 |---|---|
-| `web/` | What the site serves: `shell.js` (entry), `canvas-shell.js` (the entry for a game with its own canvas), `dom.js` (the stage), `bar.js`, `video.js`, `input.js`, `touch.js`, `page.js`, `native.js` (the frame counter and key isolation of a game with its own canvas), `volumes.js`, `sdl/` (the SDL kit), the renderers and shaders, `style.css`, `keys/` (keyboard key drawings), `vendor/` (nipplejs, MIT). |
+| `web/` | What the site serves: `shell.js` (entry), `canvas-shell.js` (the entry for a game with its own canvas), `dom.js` (the stage), `bar.js`, `video.js`, `input.js`, `touch.js`, `page.js`, `native.js` (the frame counter and key isolation of a game with its own canvas), `volumes.js`, `canvas-video.js`, `display.js` and `picture-size.js` (the screen effects, Picture size and Brightness of a game with its own canvas), `sdl/` (the SDL kit), the renderers and shaders (`effect-shaders.js` has the effects' GLSL, `effect-wgsl.js` their WGSL), `style.css`, `keys/` (keyboard key drawings), `vendor/` (nipplejs, MIT). |
 | `native/scalers/` | The C scalers; `NOTICE.md` has their authors and licences. |
 | `tools/` | The depixelizer's build, the checks of the scalers (and `pointer-test.mjs`, that of the pointer lock) and the generators of their tables; the tests of the game's-own-canvas parts (`volumes-test.mjs`, `native-test.mjs`, `page-test.mjs`, `sdl-*-test.mjs`, each `node tools/<name>.mjs`); `stage-check.mjs`, which runs the stage, the bar and `createCanvasShell` in Chrome; `raptor-reference.mjs`, which shows that a change of the shell leaves Raptor's page as it is; `lib/chrome.mjs`, their Chrome and static server. |
 | `screenshots/` | The pictures of this README. |

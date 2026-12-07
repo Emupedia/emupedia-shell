@@ -50,6 +50,14 @@ Routine and self-contained (no game data, no other repository):
 
 The owner tries, with real input: the mouse in the game's menu at Half, Third and Quarter (the menu cursor must hit what it points at), the picture after leaving fullscreen, an effect with the pointer locked.
 
+## Measured (2026-12-07)
+
+On the owner's machine: an NVIDIA Quadro K5100M through ANGLE and Direct3D 11 (the page's own renderer string), Chrome with a visible window placed off the screen, 1920x1080, Hazard Course idle at its start. The game keeps to about 72 frames a second (the engine's own cap), so a frame is 13.9 ms on a 144 Hz screen. The owner plays video on the same card, which adds noise. The script is `wasm/bench-effects.mjs` of the Half-Life page (one-time, it needs the game data).
+
+- The frame times of the page are multiples of the screen's refresh (13.9 and 20.8 ms), so the 95th percentile of a run with nothing changed is one or the other, from run to run; five runs with no effect gave 20.9 ms every time. The ratio of the bar is then 1.00 or 0.67 for nearly everything. One run (15 s a condition) had three effects with an average under 60 frames a second (Monochrome LCD, Dot matrix, Emboss) while the runs with no effect around it ranged from 61 to 68; they did not come back in nine repeats of those three, with a run with no effect between each (averages 66 to 75, all within the bar), and the same effects pass in a run with a timer query. All 19 effects at Full size meet the bar.
+- The timer query (`--gpu-time`) puts the card's time on the display's own work, the copy of the game's canvas and the effect's draw, each frame: it is the cost itself and does not move with the cadence. Medians at 1920x1080, in ms a frame: Grey 0.32, Game Boy green 0.34, Super Game Boy 0.34, Dot mask 0.40, Bead 0.45, Retro 0.53, Dot matrix 0.54 to 0.75, zfast 0.58, TV 0.66, TV (interlaced) 0.67, Emboss 0.67, Kuwahara 0.98, Phosphor 1.05, Monochrome LCD 1.14 to 1.5, Neon 1.52, Bevel 1.65, LCD 1.83, Flat CRT 2.22, CRT 2.45. The least of them is the copy. At Half and Third size the CRT is 1.35 and 1.32, the Dot mask 0.30 and 0.26, the LCD 0.96 and 0.91.
+- At the game's own 72 frames a second all of this fits in the 13.9 ms of a frame. At a higher rate it would not all fit: at 144 frames a second a frame is 6.9 ms and the CRT's 2.45 ms is more than a third of it, so a game that is limited by the card, not by its own cap, could miss the bar with the heaviest effects on (`fps_max` of the engine raises the rate).
+
 ## My calls (the owner has not decided these)
 
 1. The bar applies to each of the 19 effects, measured at Full size; a miss of any one stops the step and is reported with its numbers.
