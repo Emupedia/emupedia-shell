@@ -659,6 +659,86 @@ checks['a game with no key provider and no INI keys has no How to play row'] = a
   const got = await chrome.evaluate(`(async () => { ${ROWS} document.querySelector('#b-settings').click(); await wait(500); return rows().filter((r) => r.cls.includes('go')).map((r) => r.label); })()`);
   if (got.includes('How to play')) throw new Error(`got ${got}`);
 };
+// a canvas shell whose bar options are given as an expression (they may hold functions); a download that the bar starts is counted and not made
+const MAKE_GAME_SHELL = (barOptions) => `(async () => {
+  localStorage.clear();
+  const { createCanvasShell } = await import('/web/canvas-shell.js');
+  window.__downloads = 0;
+  const click = HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click = function () { if (this.download) window.__downloads++; else click.call(this); };
+  window.__shell = createCanvasShell({ id: 't', canvas: document.getElementById('g'), stage: { label: 'Game' }, sdl: false, bar: ${barOptions} });
+  window.__shell.show();
+  window.__shell.start();
+})()`;
+// what the bar says in a bubble about a row of the list that is open (data-help of the row), by its label
+const HELP_OF = (...labels) => `(async () => {
+  ${ROWS}
+  document.querySelector('#b-settings').click();
+  await wait(500);
+  const help = (label) => [...document.querySelectorAll('#bar-panel .prow, #bar-panel .prange')].find((e) => e.querySelector('.rl').textContent.trim() === label)?.dataset.help ?? null;
+  return Object.fromEntries(${JSON.stringify(labels)}.map((l) => [l, help(l)]));
+})()`;
+
+checks['the Video and User Interface rows of a canvas shell talk of what a canvas game has, and the game\'s own texts are put over them'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_GAME_SHELL('{}'));
+  const own = await chrome.evaluate(HELP_OF('Video', 'User Interface'));
+  await fresh();
+  await chrome.evaluate(MAKE_GAME_SHELL("{ texts: { video: 'Video of this game.', interface: 'Interface of this game.' } }"));
+  const given = await chrome.evaluate(HELP_OF('Video', 'User Interface'));
+  const words = /scaler|renderer|scanline|widescreen/i;
+  if (!own.Video || !own['User Interface'] || words.test(own.Video) || words.test(own['User Interface']) || given.Video !== 'Video of this game.' || given['User Interface'] !== 'Interface of this game.') {
+    throw new Error(`own ${JSON.stringify(own)}, given ${JSON.stringify(given)}`);
+  }
+};
+checks['the help of Ask before closing is the bar\'s own unless the game words it, and the game\'s words are used'] = async () => {
+  const help = () => chrome.evaluate(`(async () => {
+    ${ROWS}
+    document.querySelector('#b-settings').click();
+    await wait(500);
+    await open('User Interface');
+    return [...document.querySelectorAll('#bar-panel .prow')].find((e) => e.querySelector('.rl').textContent.trim() === 'Ask before closing the page').dataset.help;
+  })()`);
+  await fresh();
+  await chrome.evaluate(MAKE_GAME_SHELL('{}'));
+  const own = await help();
+  await fresh();
+  await chrome.evaluate(MAKE_GAME_SHELL("{ texts: { askLeave: 'The game says: ask first.' } }"));
+  const given = await help();
+  if (!own.includes('Ctrl+W') || !own.includes('Kept in this browser') || given !== 'The game says: ask first.') throw new Error(`own ${own}, given ${given}`);
+};
+checks['the Video list of a canvas shell does not end with a separator'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_VIDEO_SHELL(true));
+  const got = await chrome.evaluate(`(async () => {
+    ${ROWS}
+    document.querySelector('#b-settings').click();
+    await wait(500);
+    await open('Video');
+    return rows().filter((r) => !r.cls.includes('back')).map((r) => (r.cls.includes('sep') ? '---' : r.label));
+  })()`);
+  if (got.at(-1) === '---') throw new Error(`got ${JSON.stringify(got)}`);
+};
+checks['Export data with nothing to export says so and downloads nothing, and with something it downloads'] = async () => {
+  const game = '{ data: { available: () => true, accept: ".zip", importable: () => false, read: async () => ({ lines: [], parts: {} }), apply: async () => {}, files: async () => window.__export }, menu: { game: { value: () => "", help: "h", rows: (d, ui) => ui.dataRows(d) } } }';
+  const exportData = (files) => chrome.evaluate(`(async () => {
+    window.__export = ${files};
+    ${ROWS}
+    document.querySelector('#b-settings').click();
+    await wait(500);
+    await open('Game');
+    await open('Export data');
+    await wait(500);
+    return { toast: document.getElementById('toast').textContent, shown: document.getElementById('toast').classList.contains('show'), downloads: window.__downloads };
+  })()`);
+  await fresh();
+  await chrome.evaluate(MAKE_GAME_SHELL(game));
+  const none = await exportData('[]');
+  await fresh();
+  await chrome.evaluate(MAKE_GAME_SHELL(game));
+  const some = await exportData('[{ name: "a/b.txt", bytes: new Uint8Array([1, 2, 3]) }]');
+  if (!/nothing to export/i.test(none.toast) || !none.shown || none.downloads !== 0 || some.downloads !== 1) throw new Error(`none ${JSON.stringify(none)}, some ${JSON.stringify(some)}`);
+};
 // a canvas shell for the video controls (canvas-video.js): with a `picture` that records what the game is asked for (window.__asked), or without
 const MAKE_VIDEO_SHELL = (picture, prefs = {}) => `(async () => {
   localStorage.clear();
