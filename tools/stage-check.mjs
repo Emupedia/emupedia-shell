@@ -793,6 +793,61 @@ checks['the rows of a full canvas game are the rows of the mapping table: those 
   const present = notBuilt.filter((label) => all.includes(label));
   if (JSON.stringify(got) !== JSON.stringify(want) || present.length) throw new Error(`got ${JSON.stringify(got)}\n      expected ${JSON.stringify(want)}\n      rows that are marked not built and are there: ${JSON.stringify(present)}`);
 };
+// the failures of Export data and Import data (found by the review): they are told to the player, whatever the game rejects with
+const EXPORT_GAME = (files) => `{ data: { available: () => true, accept: ".zip", importable: () => false, read: async () => ({ lines: [], parts: {} }), apply: async () => {}, files: async () => { ${files} } }, menu: { game: { value: () => "", help: "h", rows: (d, ui) => ui.dataRows(d) } } }`;
+const EXPORT_CLICK = `(async () => {
+  ${ROWS}
+  document.querySelector('#b-settings').click();
+  await wait(500);
+  await open('Game');
+  await open('Export data');
+  await wait(600);
+  return { toast: document.getElementById('toast').textContent, downloads: window.__downloads };
+})()`;
+checks['Export data tells the player when the game cannot give its files, and still downloads what it could with a note of what it could not'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_GAME_SHELL(EXPORT_GAME('throw new Error("the browser would not open its storage")')));
+  const failed = await chrome.evaluate(EXPORT_CLICK);
+  await fresh();
+  await chrome.evaluate(MAKE_GAME_SHELL(EXPORT_GAME('const files = [{ name: "a/b.txt", bytes: new Uint8Array([1]) }]; files.notes = ["Retail: its saved games could not be read, so they are not in this file."]; return files;')));
+  const partial = await chrome.evaluate(EXPORT_CLICK);
+  await fresh();
+  await chrome.evaluate(MAKE_GAME_SHELL(EXPORT_GAME('const files = []; files.notes = ["The browser would not say what it keeps."]; return files;')));
+  const nothing = await chrome.evaluate(EXPORT_CLICK);
+  if (!/would not open its storage/.test(failed.toast) || failed.downloads !== 0 || !/Retail: its saved games could not be read/.test(partial.toast) || partial.downloads !== 1
+    || !/would not say what it keeps/.test(nothing.toast) || /nothing to export/i.test(nothing.toast) || nothing.downloads !== 0) {
+    throw new Error(`failed ${JSON.stringify(failed)}, partial ${JSON.stringify(partial)}, nothing ${JSON.stringify(nothing)}`);
+  }
+};
+checks['an import that the game fails, whatever it rejects with, is told to the player with an alert and does not restart the page'] = async () => {
+  const run = (rejection) => chrome.evaluate(`(async () => {
+    localStorage.clear();
+    const { createCanvasShell } = await import('/web/canvas-shell.js');
+    window.__alerts = [];
+    window.alert = (message) => { window.__alerts.push(message); };
+    window.confirm = () => true;
+    window.__here = true;
+    createCanvasShell({ id: 't', canvas: document.getElementById('g'), stage: { label: 'Game' }, sdl: false, bar: {
+      data: { available: () => true, accept: '.zip', files: async () => [], importable: (name) => /\\.sav$/.test(name), read: async () => ({ lines: ['• a saved game'], later: [], unusable: [], parts: {} }), apply: () => Promise.reject(${rejection}) },
+    } });
+    const { makeZip } = await import('/web/zip.js');
+    const zip = makeZip([{ name: 'q.sav', bytes: new Uint8Array([74, 83, 65, 86]) }]);
+    const input = document.getElementById('pick-import');
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([zip], 'export.zip'));
+    input.files = transfer.files;
+    input.dispatchEvent(new Event('change'));
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    return { alerts: window.__alerts, still: window.__here === true };
+  })()`);
+  await fresh();
+  const withNull = await run('null');
+  await fresh();
+  const withError = await run('new Error("the browser is full")');
+  if (withNull.alerts.length !== 1 || !/would not keep the data/.test(withNull.alerts[0]) || !withNull.still || withError.alerts.length !== 1 || !/the browser is full/.test(withError.alerts[0]) || !withError.still) {
+    throw new Error(`null ${JSON.stringify(withNull)}, error ${JSON.stringify(withError)}`);
+  }
+};
 // a canvas shell for the video controls (canvas-video.js): with a `picture` that records what the game is asked for (window.__asked), or without
 const MAKE_VIDEO_SHELL = (picture, prefs = {}) => `(async () => {
   localStorage.clear();
