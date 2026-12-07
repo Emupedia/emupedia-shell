@@ -98,6 +98,11 @@ const tests = {
     assert.equal((await readZip(zip, () => true, 1000, 300)).length, 3);
     assert.equal((await readZip(zip, (name) => name !== 'f3.bin', 1000, 250)).length, 2);              // (what is not wanted does not count)
   },
+  'the default limits take a file of 70 MB (a SoundFont of Raptor\'s export), and a tighter limit of a game refuses it by name': async () => {
+    const zip = makeZip([{ name: 'font.sf2', bytes: new Uint8Array(70 * 1048576) }]);
+    assert.equal((await readZip(zip))[0].bytes.length, 70 * 1048576);
+    await assert.rejects(readZip(zip, () => true, 8 * 1048576), /font\.sf2 is too large/);
+  },
 };
 
 let failed = 0;
