@@ -223,6 +223,20 @@ checks['the bar\'s keys and button release do not bubble up to window, the game\
   const want = ['keydown:g', 'keyup:g', 'mouseup:g'];
   if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`got ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`);
 };
+checks['refreshVolumes sets the sliders from the game again'] = async () => {
+  await fresh();
+  const got = await chrome.evaluate(`(async () => {
+    const { createCanvasShell } = await import('/web/canvas-shell.js');
+    const now = { sfx: 70 };
+    const shell = createCanvasShell({ id: 't', canvas: document.getElementById('g'), volumes: [{ id: 'sfx', label: 'Sound effects', help: 'h', dflt: 70, get: () => now.sfx, set() {} }] });
+    const slider = () => document.getElementById('vol-sfx').value;
+    const before = slider();
+    now.sfx = 25;
+    shell.refreshVolumes();
+    return { before, after: slider() };
+  })()`);
+  if (JSON.stringify(got) !== JSON.stringify({ before: '70', after: '25' })) throw new Error(`got ${JSON.stringify(got)}`);
+};
 checks['the canvas shell loads none of the picture and input code'] = async () => {
   await chrome.send('Network.enable');
   const urls = [];
