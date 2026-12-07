@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { launchChrome, serveFolder } from './lib/chrome.mjs';
+import { launchChrome, serveFolder, sleep } from './lib/chrome.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SNAPSHOT = path.join(root, 'build', 'stage-indexed.html');
@@ -261,6 +261,46 @@ checks['with the SDL kit the game\'s pointer lock is raw, its fullscreen is the 
   })()`);
   const want = { calls: [['lock', 'g', '{"unadjustedMovement":true}'], ['fullscreen', 'frame']], audio: 'function', ctx: null };
   if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`got ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`);
+};
+checks['the saved master volume and mute are on the game\'s sound as soon as it has any'] = async () => {
+  const gains = async (muted, volume) => {
+    await fresh();
+    return chrome.evaluate(`(async () => {
+      localStorage.setItem('t.muted', '${muted}');
+      localStorage.setItem('t.volume', '${volume}');
+      const made = [], createGain = AudioContext.prototype.createGain;
+      AudioContext.prototype.createGain = function () { const g = createGain.call(this); made.push(g); return g; };
+      try {
+        await ${MAKE_SHELL(true)};
+        const ctx = new AudioContext();
+        ctx.createScriptProcessor(1024, 0, 2).connect(ctx.destination);       // the game's sound output, as SDL makes it
+        return made.map((g) => Math.round(g.gain.value * 1000) / 1000);
+      } finally {
+        localStorage.removeItem('t.muted');
+        localStorage.removeItem('t.volume');
+      }
+    })()`);
+  };
+  const muted = await gains('1', '30'), loud = await gains('0', '30');
+  if (JSON.stringify(muted) !== '[0]' || JSON.stringify(loud) !== '[0.3]') throw new Error(`muted: ${JSON.stringify(muted)} (expected [0]), not muted at 30: ${JSON.stringify(loud)} (expected [0.3])`);
+};
+checks['a click on the game after the settings panel gives it the keyboard back, even when the game cancels the mouse down'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_SHELL(false));
+  const above = await chrome.evaluate(`(() => {
+    document.getElementById('g').addEventListener('mousedown', (e) => e.preventDefault());     // (as the game's SDL may)
+    const gear = document.querySelector('#b-settings');
+    gear.focus();
+    gear.click();
+    return document.elementFromPoint(60, 60)?.id;
+  })()`);
+  await sleep(500);
+  const target = await chrome.evaluate(`document.elementFromPoint(60, 60)?.id`);
+  if (target !== 'g') throw new Error(`the point of the click is on ${target || above || 'nothing'}, not on the game's canvas`);
+  for (const type of ['mousePressed', 'mouseReleased']) await chrome.send('Input.dispatchMouseEvent', { type, x: 60, y: 60, button: 'left', clickCount: 1 });
+  await sleep(300);
+  const focused = await chrome.evaluate(`document.activeElement.id || document.activeElement.tagName`);
+  if (focused !== 'g') throw new Error(`the focus is on ${focused}`);
 };
 
 let failed = 0;
