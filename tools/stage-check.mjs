@@ -941,6 +941,59 @@ checks['the game is asked for a size once it is up, when the choice changes, and
     throw new Error(`none ${none}, third ${JSON.stringify(third)}, resized ${JSON.stringify(resized)}, full ${JSON.stringify(full)}`);
   }
 };
+const PICK_SIZE = (value) => `(() => { const s = document.getElementById('picturesize'); s.value = '${value}'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`;
+checks['no size is asked while the frame has no box, and the box is asked for when it comes back'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_VIDEO_SHELL(true));
+  await chrome.evaluate(`window.__shell.picture.apply()`);
+  await chrome.evaluate(`document.getElementById('frame').style.display = 'none'`);
+  await sleep(300);
+  await chrome.evaluate(PICK_SIZE(3));
+  await sleep(300);
+  const hidden = await chrome.evaluate(`window.__asked.slice()`);
+  await chrome.evaluate(`document.getElementById('frame').style.display = ''`);
+  await chrome.waitFor(`window.__asked.length >= 1`, 5000, 'a size asked for once the frame has its box');
+  await sleep(300);
+  const back = await chrome.evaluate(`({ asked: window.__asked.slice(), want: ${EXPECT_ASK(3)} })`);
+  if (hidden.length || back.asked.length !== 1 || !ask(back.asked[0], back.want)) throw new Error(`with no box ${JSON.stringify(hidden)}, with it ${JSON.stringify(back)}`);
+};
+checks['a change of fullscreen asks for the size again, once, after the quiet'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_VIDEO_SHELL(true));
+  await chrome.evaluate(`window.__shell.picture.apply()`);
+  await sleep(300);                                                          // (the observer's first report of the frame is over)
+  await chrome.evaluate(PICK_SIZE(3));
+  await sleep(300);
+  const first = await chrome.evaluate(`window.__asked.length`);
+  await chrome.evaluate(`(() => { document.dispatchEvent(new Event('fullscreenchange')); document.dispatchEvent(new Event('fullscreenchange')); })()`);
+  await sleep(500);
+  const after = await chrome.evaluate(`({ asked: window.__asked.slice(), want: ${EXPECT_ASK(3)} })`);
+  if (first !== 1 || after.asked.length !== 2 || !ask(after.asked[1], after.want)) throw new Error(`first ${first}, after ${JSON.stringify(after)}`);
+};
+checks['a game with no Picture size says nothing of it in the words of its Video row and its effects'] = async () => {
+  const words = `(async () => {
+    ${ROWS}
+    document.querySelector('#b-settings').click();
+    await wait(500);
+    const video = [...document.querySelectorAll('#bar-panel .prow')].find((e) => e.querySelector('.rl').textContent.trim() === 'Video').dataset.help;
+    await open('Video');
+    await open('Effects');
+    await open('CRT');
+    const crt = [...document.querySelectorAll('#bar-panel .prow:not(.back)')].find((e) => e.querySelector('.rl').textContent.trim() === 'CRT').dataset.help;
+    const effects = document.querySelector('label[title*="Screen effects"]').title;
+    return { video, crt, effects };
+  })()`;
+  await fresh();
+  await chrome.evaluate(MAKE_VIDEO_SHELL(false));
+  const without = await chrome.evaluate(words);
+  await fresh();
+  await chrome.evaluate(MAKE_VIDEO_SHELL(true));
+  const withSize = await chrome.evaluate(words);
+  const talks = (text) => /Picture size|smaller picture|how large/i.test(text);
+  if (talks(without.video) || talks(without.crt) || talks(without.effects) || !/how large/i.test(withSize.video) || !/smaller Picture size shows it/.test(withSize.crt) || !/Picture size/.test(withSize.effects)) {
+    throw new Error(`without ${JSON.stringify(without)}, with ${JSON.stringify(withSize)}`);
+  }
+};
 checks['a picture smaller than the window is stretched with sharp pixels, and Full is left to the browser as it was'] = async () => {
   await fresh();
   await chrome.evaluate(MAKE_VIDEO_SHELL(true));
