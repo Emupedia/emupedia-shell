@@ -1333,10 +1333,71 @@ checks['a lost display context comes back with the effect'] = async () => {
   await sleep(400);
   await chrome.evaluate(`(() => { const gl = document.querySelector('#frame canvas.display').getContext('webgl2'); window.__lose = gl.getExtension('WEBGL_lose_context'); window.__lose.loseContext(); })()`);
   await sleep(300);
+  const lost = await chrome.evaluate(`({ hidden: document.querySelector('#frame canvas.display').hidden, cls: ${HAS_EFFECT} })`);     // (a lost context shows black: the game's own canvas shows meanwhile)
   await chrome.evaluate(`window.__lose.restoreContext()`);
   await sleep(600);
-  const got = await chrome.evaluate(`({ px: ${DISPLAY_PIXELS}, problems: window.__problems, errors: window.__errors })`);
-  if (!isGrey(got.px.left) || !isGrey(got.px.right) || got.problems.length || got.errors.length) throw new Error(`got ${JSON.stringify(got)}`);
+  const got = await chrome.evaluate(`({ px: ${DISPLAY_PIXELS}, problems: window.__problems, errors: window.__errors, hidden: document.querySelector('#frame canvas.display').hidden, cls: ${HAS_EFFECT} })`);
+  if (!lost.hidden || lost.cls || got.hidden || !got.cls || !isGrey(got.px.left) || !isGrey(got.px.right) || got.problems.length || got.errors.length) throw new Error(`while lost ${JSON.stringify(lost)}, after ${JSON.stringify(got)}`);
+};
+checks['the display canvas shows only once it has drawn: the game\'s canvas is not covered by black while the effect compiles'] = async () => {
+  await fresh();
+  await chrome.evaluate(SYNTH(640, 480));
+  const at = await chrome.evaluate(`(() => { window.__display.show('grayscale'); return document.querySelector('#frame canvas.display').hidden; })()`);
+  await chrome.waitFor(`window.__display.copies >= 1`, 15000, 'the first copy');
+  const after = await chrome.evaluate(`document.querySelector('#frame canvas.display').hidden`);
+  await fresh();
+  await chrome.evaluate(SYNTH(0, 0));
+  await chrome.evaluate(`window.__display.show('grayscale')`);
+  await sleep(400);
+  const empty = await chrome.evaluate(`document.querySelector('#frame canvas.display').hidden`);
+  await fresh();
+  await chrome.evaluate(SYNTH(640, 480));
+  await chrome.evaluate(`window.__display.pause()`);
+  await chrome.evaluate(`window.__display.show('grayscale')`);
+  await sleep(400);
+  const paused = await chrome.evaluate(`document.querySelector('#frame canvas.display').hidden`);
+  if (!at || after || !empty || !paused) throw new Error(`hidden at show ${at}, after the first copy ${after}, with a 0x0 game canvas ${empty}, paused ${paused}`);
+};
+checks['a frame that comes back after it had no box is drawn at its size at once, not at 1x1 for a frame'] = async () => {
+  await fresh();
+  await chrome.evaluate(SYNTH(640, 480));
+  await chrome.evaluate(`(() => { window.__draws = []; const was = WebGL2RenderingContext.prototype.drawArrays; WebGL2RenderingContext.prototype.drawArrays = function (...a) { window.__draws.push([this.canvas.width, this.canvas.height]); return was.apply(this, a); }; })()`);
+  await chrome.evaluate(`window.__display.show('grayscale')`);
+  await chrome.waitFor(`window.__display.copies >= 3`, 15000, 'three copies');
+  await chrome.evaluate(`document.getElementById('frame').style.display = 'none'`);
+  await sleep(400);
+  await chrome.evaluate(`(() => { window.__draws.length = 0; document.getElementById('frame').style.display = ''; })()`);
+  await chrome.waitFor(`window.__draws.length >= 5`, 15000, 'draws after the box is back');
+  const draws = await chrome.evaluate(`window.__draws.slice()`);
+  if (draws.some(([w, h]) => w < 100 || h < 100)) throw new Error(`draws after the box came back: ${JSON.stringify(draws.slice(0, 4))}`);
+};
+checks['Import data gives the limits of the game to the ZIP reader: a file over them is refused by name, before anything is read'] = async () => {
+  await fresh();
+  const got = await chrome.evaluate(`(async () => {
+    const { buildStage } = await import('/web/dom.js');
+    const { createCore } = await import('/web/core.js');
+    const { createBar } = await import('/web/bar.js');
+    const { makeZip } = await import('/web/zip.js');
+    buildStage(document.querySelector('main'), { canvas: document.getElementById('g'), label: 'Game', model: '', about: '' });
+    const core = createCore({ id: 't', canvas: document.getElementById('g') });
+    const calls = { read: 0, alerts: [] };
+    createBar(core, { data: {
+      available: () => true, files: async () => [], accept: '.zip', limits: { maxSize: 5, maxTotal: 1000 },
+      importable: () => true,
+      read: async () => { calls.read++; return { lines: [], later: [], unusable: [], parts: {} }; },
+      apply: async () => {},
+    } });
+    window.alert = (message) => calls.alerts.push(message);
+    const zip = makeZip([{ name: 'hc/valve/save/q.sav', bytes: new Uint8Array(10) }]);
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([zip], 'export.zip'));
+    const input = document.getElementById('pick-import');
+    input.files = transfer.files;
+    input.dispatchEvent(new Event('change'));
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    return calls;
+  })()`);
+  if (got.read !== 0 || got.alerts.length !== 1 || !/q\.sav is too large/.test(got.alerts[0])) throw new Error(`got ${JSON.stringify(got)}`);
 };
 checks['with an effect on the game still gets the pointer and the focus: the display is no target and the game\'s canvas takes the focus'] = async () => {
   await fresh();
