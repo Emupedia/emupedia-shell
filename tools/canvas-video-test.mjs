@@ -52,6 +52,15 @@ const tests = {
     assert.deepEqual([...size.matchAll(/<option value="(\d)"[^>]*>([^<]*)</g)].map((m) => [m[1], m[2]]), [['1', 'Full'], ['2', 'Half'], ['3', 'Third'], ['4', 'Quarter']]);
     for (const n of [2, 3, 4]) assert.match(size, new RegExp(`value="${n}"[^>]*data-help="[^"]*${n} screen pixels`), String(n));
   },
+  'a game with no Picture size says nothing of it in the effects, and one with it does': () => {
+    const WINDOW_SENTENCE = 'At the size of the window a cell of the picture is one screen pixel and this shows little.';
+    const without = canvasVideoModel({ picture: false }), withSize = canvasVideoModel({ picture: true });
+    assert.ok(!/Picture size|smaller picture|smaller Picture/i.test(without), 'no mention of a size');
+    assert.equal(count(without, WINDOW_SENTENCE), 13, 'the effects that draw cells end with the sentence for the window');   // (7 of the CRT group, 6 of LCD and handhelds)
+    assert.equal(count(withSize, CELLS_SENTENCE), 13);
+    assert.equal(count(withSize, WINDOW_SENTENCE), 0);
+    for (const c of EFFECT_CHOICES) assert.ok(c.what && c.help.startsWith(c.what), c.value);
+  },
   'a game that cannot take a size has no Picture size control': () => {
     const html = canvasVideoModel({ picture: false });
     assert.equal(count(html, 'picturesize'), 0);
