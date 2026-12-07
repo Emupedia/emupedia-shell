@@ -4,7 +4,7 @@
 //
 // This file does not import effect-shaders.js or display.js statically: a game that never chooses an effect loads none of the shader code.
 
-import { divisorOf, pictureSize } from './picture-size.js';
+import { divisorOf, pictureSize, watchPixelRatio } from './picture-size.js';
 
 const escape = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -168,9 +168,9 @@ export function bindCanvasVideo(core, { picture = null, load = () => import('./d
       chunk();
       ask();
     });
-    if (typeof ResizeObserver === 'function') {
-      new ResizeObserver(() => { clearTimeout(timer); timer = setTimeout(ask, debounce); }).observe(el.frame);
-    }
+    const later = () => { clearTimeout(timer); timer = setTimeout(ask, debounce); };
+    if (typeof ResizeObserver === 'function') new ResizeObserver(later).observe(el.frame);
+    watchPixelRatio(later);                                                // (the same box on another screen is no resize: the game has to be told the new ratio too)
   }
 
   return {
