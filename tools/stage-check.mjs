@@ -598,6 +598,172 @@ checks['a canvas shell with a picture that is not a function is refused'] = asyn
   if (message !== 'options.picture.size must be a function') throw new Error(message);
 };
 
+// ---- the display canvas (display.js): a game that draws its own WebGL2 canvas as the engine does (no alpha, the picture not kept after it is shown): the left half red and the
+// right half blue, every frame, from a frame loop that started before the shell's; and the stage around it, 800x450
+const SYNTH = (width, height, rows = false) => `(async () => {
+  localStorage.clear();
+  window.__errors = [];
+  addEventListener('error', (e) => window.__errors.push(e.message));
+  const { buildStage } = await import('/web/dom.js');
+  const g = document.getElementById('g');
+  g.width = ${width}; g.height = ${height};
+  const gl = g.getContext('webgl2', { alpha: false, preserveDrawingBuffer: false });
+  const draw = () => {
+    const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, half = Math.floor(w / 2);
+    gl.enable(gl.SCISSOR_TEST);
+    if (${rows}) {                                                        // the upper half white, the lower half black
+      const lower = Math.floor(h / 2);
+      gl.scissor(0, 0, w, lower); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.scissor(0, lower, w, h - lower); gl.clearColor(1, 1, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+    } else {
+      gl.scissor(0, 0, half, h); gl.clearColor(1, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.scissor(half, 0, w - half, h); gl.clearColor(0, 0, 1, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+    }
+    requestAnimationFrame(draw);
+  };
+  requestAnimationFrame(draw);
+  buildStage(document.querySelector('main'), { canvas: g, label: 'G', model: '', about: '' });
+  document.getElementById('stage').hidden = false;
+  const frame = document.getElementById('frame');
+  frame.style.cssText = 'width: 800px; height: 450px; min-width: 0';
+  window.__problems = [];
+  const { createDisplay } = await import('/web/display.js');
+  window.__display = createDisplay({ frame, source: g, keepBuffer: true, onProblem: (m) => window.__problems.push(m) });
+})()`;
+// the display's size and two pixels of it (a quarter and three quarters across, the middle row), or null when there is no display canvas
+const DISPLAY_PIXELS = `(() => {
+  const d = document.querySelector('#frame canvas.display');
+  if (!d) return null;
+  const gl = d.getContext('webgl2');
+  const px = (x, y) => { const a = new Uint8Array(4); gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, a); return [...a]; };
+  return { size: [d.width, d.height], left: px(Math.floor(d.width / 4), Math.floor(d.height / 2)), right: px(Math.floor(d.width * 3 / 4), Math.floor(d.height / 2)) };
+})()`;
+const isGrey = (p) => Math.abs(p[0] - p[1]) <= 2 && Math.abs(p[1] - p[2]) <= 2 && p[0] > 10;
+
+checks['a screen effect draws the game\'s canvas, whole, from the game\'s own frame'] = async () => {
+  await fresh();
+  await chrome.evaluate(SYNTH(640, 480));
+  await chrome.evaluate(`window.__display.show('grayscale')`);
+  await sleep(500);
+  const got = await chrome.evaluate(`({ px: ${DISPLAY_PIXELS}, copies: window.__display.copies, cls: document.getElementById('frame').classList.contains('effect'), errors: window.__errors, problems: window.__problems })`);
+  // (grey of red and of blue, each not black: the copy was made while the game's picture was still there; and they differ: both halves came across)
+  if (!got.px || !isGrey(got.px.left) || !isGrey(got.px.right) || Math.abs(got.px.left[0] - got.px.right[0]) < 5 || got.copies < 3 || !got.cls || got.errors.length || got.problems.length) throw new Error(`got ${JSON.stringify(got)}`);
+};
+checks['the display shows the game\'s picture the right way up'] = async () => {
+  await fresh();
+  await chrome.evaluate(SYNTH(640, 480, true));
+  await chrome.evaluate(`window.__display.show('grayscale')`);
+  await chrome.waitFor(`window.__display.copies >= 3`, 15000, 'three copies');
+  const got = await chrome.evaluate(`(() => {
+    const d = document.querySelector('#frame canvas.display');
+    const gl = d.getContext('webgl2');
+    const px = (x, y) => { const a = new Uint8Array(4); gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, a); return a[0]; };      // (y from the bottom)
+    return { top: px(Math.floor(d.width / 2), Math.floor(d.height * 3 / 4)), bottom: px(Math.floor(d.width / 2), Math.floor(d.height / 4)) };
+  })()`);
+  if (got.top < 200 || got.bottom > 30) throw new Error(`the upper part of the display has ${got.top} and the lower ${got.bottom}: the picture is upside down, or not drawn`);
+};
+checks['with no effect nothing is copied: no display canvas, no upload, and hide() stops the copies'] = async () => {
+  await fresh();
+  await chrome.evaluate(`(() => { window.__uploads = 0; for (const name of ['texImage2D', 'texSubImage2D']) { const was = WebGL2RenderingContext.prototype[name]; WebGL2RenderingContext.prototype[name] = function (...a) { window.__uploads++; return was.apply(this, a); }; } })()`);
+  await chrome.evaluate(SYNTH(640, 480));
+  await sleep(400);
+  const before = await chrome.evaluate(`({ canvas: !!document.querySelector('#frame canvas.display'), copies: window.__display.copies, uploads: window.__uploads, cls: document.getElementById('frame').classList.contains('effect') })`);
+  await chrome.evaluate(`window.__display.show('crt')`);
+  await chrome.waitFor(`window.__display.copies >= 3`, 15000, 'three copies (software GL can be slow)');
+  const on = await chrome.evaluate(`({ copies: window.__display.copies, uploads: window.__uploads })`);
+  await chrome.evaluate(`window.__display.hide()`);
+  const off = await chrome.evaluate(`({ copies: window.__display.copies, uploads: window.__uploads })`);
+  await sleep(400);
+  const after = await chrome.evaluate(`({ copies: window.__display.copies, uploads: window.__uploads, cls: document.getElementById('frame').classList.contains('effect'), hidden: document.querySelector('#frame canvas.display').hidden })`);
+  if (before.canvas || before.copies || before.uploads || before.cls || on.copies < 3 || on.uploads < 3 || after.copies !== off.copies || after.uploads !== off.uploads || after.cls || !after.hidden) {
+    throw new Error(`before ${JSON.stringify(before)}, on ${JSON.stringify(on)}, off ${JSON.stringify(off)}, after ${JSON.stringify(after)}`);
+  }
+};
+checks['a game canvas of 0x0 is not drawn and is no error, and the display draws once it has a size and follows a new one'] = async () => {
+  await fresh();
+  await chrome.evaluate(SYNTH(0, 0));
+  await chrome.evaluate(`window.__display.show('grayscale')`);
+  await sleep(400);
+  const empty = await chrome.evaluate(`({ copies: window.__display.copies, errors: window.__errors, problems: window.__problems })`);
+  await chrome.evaluate(`(() => { const g = document.getElementById('g'); g.width = 64; g.height = 48; })()`);
+  await sleep(400);
+  const sized = await chrome.evaluate(`({ px: ${DISPLAY_PIXELS}, copies: window.__display.copies })`);
+  await chrome.evaluate(`(() => { const g = document.getElementById('g'); g.width = 320; g.height = 240; })()`);
+  await sleep(100);
+  const c1 = await chrome.evaluate(`window.__display.copies`);
+  await sleep(400);
+  const changed = await chrome.evaluate(`({ px: ${DISPLAY_PIXELS}, copies: window.__display.copies, errors: window.__errors })`);
+  if (empty.copies !== 0 || empty.errors.length || empty.problems.length || sized.copies < 3 || !isGrey(sized.px.left) || changed.copies <= c1 || !isGrey(changed.px.left) || !isGrey(changed.px.right) || changed.errors.length) {
+    throw new Error(`empty ${JSON.stringify(empty)}, sized ${JSON.stringify(sized)}, changed ${JSON.stringify(changed)}`);
+  }
+};
+checks['a lost display context comes back with the effect'] = async () => {
+  await fresh();
+  await chrome.evaluate(SYNTH(640, 480));
+  await chrome.evaluate(`window.__display.show('grayscale')`);
+  await sleep(400);
+  await chrome.evaluate(`(() => { const gl = document.querySelector('#frame canvas.display').getContext('webgl2'); window.__lose = gl.getExtension('WEBGL_lose_context'); window.__lose.loseContext(); })()`);
+  await sleep(300);
+  await chrome.evaluate(`window.__lose.restoreContext()`);
+  await sleep(600);
+  const got = await chrome.evaluate(`({ px: ${DISPLAY_PIXELS}, problems: window.__problems, errors: window.__errors })`);
+  if (!isGrey(got.px.left) || !isGrey(got.px.right) || got.problems.length || got.errors.length) throw new Error(`got ${JSON.stringify(got)}`);
+};
+checks['with an effect on the game still gets the pointer and the focus: the display is no target and the game\'s canvas takes the focus'] = async () => {
+  await fresh();
+  await chrome.evaluate(SYNTH(640, 480));
+  await chrome.evaluate(`window.__display.show('crt')`);
+  await sleep(300);
+  const got = await chrome.evaluate(`(() => {
+    const r = document.getElementById('frame').getBoundingClientRect();
+    const g = document.getElementById('g');
+    g.blur();
+    g.focus();
+    return { hit: document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.id, focused: document.activeElement === g };
+  })()`);
+  if (got.hit !== 'g' || !got.focused) throw new Error(`got ${JSON.stringify(got)}`);
+};
+checks['an effect that does not exist is told to onProblem and draws nothing, with no error'] = async () => {
+  await fresh();
+  await chrome.evaluate(SYNTH(640, 480));
+  await chrome.evaluate(`window.__display.show('bogus')`);
+  await sleep(400);
+  const got = await chrome.evaluate(`({ copies: window.__display.copies, problems: window.__problems, errors: window.__errors, cls: document.getElementById('frame').classList.contains('effect') })`);
+  if (got.copies !== 0 || got.problems.length !== 1 || got.errors.length || got.cls) throw new Error(`got ${JSON.stringify(got)}`);
+};
+checks['every one of the 19 effects compiles in WebGL 2 and draws a frame'] = async () => {
+  await fresh();
+  await chrome.evaluate(SYNTH(640, 480));
+  const names = await chrome.evaluate(`import('/web/effect-shaders.js').then((m) => m.EFFECT_NAMES)`);
+  const bad = [];
+  for (const name of names) {
+    const was = await chrome.evaluate(`window.__display.copies`);
+    await chrome.evaluate(`window.__display.show(${JSON.stringify(name)})`);
+    try { await chrome.waitFor(`window.__display.copies > ${was} || window.__problems.length`, 15000, name); } catch { bad.push(`${name}: no frame`); continue; }
+    const problems = await chrome.evaluate(`window.__problems.splice(0)`);
+    if (problems.length) bad.push(`${name}: ${problems.join('; ')}`);
+  }
+  const errors = await chrome.evaluate(`window.__errors`);
+  if (names.length !== 19 || bad.length || errors.length) throw new Error(`${names.length} effects, trouble: ${JSON.stringify(bad)}, errors ${JSON.stringify(errors)}`);
+};
+checks['the display is the size of the frame in device pixels, and follows the frame'] = async () => {
+  await fresh();
+  try {
+    await chrome.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1.5, mobile: false });
+    await sleep(200);
+    await chrome.evaluate(SYNTH(640, 480));
+    await chrome.evaluate(`window.__display.show('grayscale')`);
+    await sleep(400);
+    const first = await chrome.evaluate(`document.querySelector('#frame canvas.display').width + 'x' + document.querySelector('#frame canvas.display').height`);
+    await chrome.evaluate(`document.getElementById('frame').style.width = '400px'`);
+    await sleep(500);
+    const second = await chrome.evaluate(`document.querySelector('#frame canvas.display').width + 'x' + document.querySelector('#frame canvas.display').height`);
+    if (first !== '1200x675' || second !== '600x675') throw new Error(`got ${first} then ${second}, expected 1200x675 then 600x675`);
+  } finally {
+    await chrome.send('Emulation.clearDeviceMetricsOverride');
+  }
+};
+
 let failed = 0;
 try {
   for (const [name, run] of Object.entries(checks)) {
