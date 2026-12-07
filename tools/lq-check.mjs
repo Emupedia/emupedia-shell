@@ -3,6 +3,8 @@
 //   - AdvanceMAME's own C code (advance/blit/lq2x.c, lq3x.c, lq4x.c with their .dat files, tag v3.0 of github.com/amadvance/advancemame; GNU General Public License, version 2 or
 //     later), built with Emscripten around tools/lq-ref.c: the 32-bit versions; the colour is RGB there (what happens to the alpha byte is not defined), so this is compared on RGB;
 //   - PixelFilterJS's lqnx (Dael, MIT, a JavaScript port of the same code; every channel is compared there, alpha included), through tools/pixelfilterjs.mjs.
+// A one-time check, made when the tables were ported: it needs the two references above (AdvanceMAME's sources and a checkout of PixelFilterJS), so it is not one of the
+// tests that are run with every change.
 // "table" is the evaluation of the table by plain JavaScript (the same steps as the shader: the case from the neighbours that differ, the test of the pixel, the expression).
 //
 //   node tools/lq-check.mjs [--advance=<folder with lq2x.c lq3x.c lq4x.c, their .dat and .h, interp.h>] [--pfjs=<a checkout of PixelFilterJS>] [--pixelfilterjs=<tools/pixelfilterjs.mjs>] [--seed=1]

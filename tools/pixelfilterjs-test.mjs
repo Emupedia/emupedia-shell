@@ -3,6 +3,10 @@
 // same pictures go through both and every output pixel is compared.  For each pair it says on how many pictures the two are identical and, where not,
 // how far apart they are.  Builds scalers.c for Node, like scaler-test.mjs.
 //
+// This is a one-time check, made when the scalers were ported from PixelFilterJS, and a report (it always exits 0): it is not one of the tests that are run
+// with every change, because it needs a checkout of PixelFilterJS (git clone https://github.com/daelsepara/PixelFilterJS.git) and a C toolchain.  Run it
+// again when a scaler is ported or changed on purpose.
+//
 //   node tools/pixelfilterjs-test.mjs [--pixelfilterjs=<a checkout of PixelFilterJS>] [--seed=1] [--verbose]
 //
 // The filters of PixelFilterJS are run by pixelfilterjs.mjs, in a vm that holds Common.js and nothing else (no require, no process, no timers, no network).
@@ -20,6 +24,10 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const opt = (name, dflt) => { const a = args.find((x) => x.startsWith(`--${name}=`)); return a ? a.slice(name.length + 3) : dflt; };
 const pfDir = opt('pixelfilterjs', '../PixelFilterJS.git');
+if (!fs.existsSync(path.join(pfDir, 'js', 'PixelFilter.js'))) {
+  console.error(`This one-time check needs a checkout of PixelFilterJS (git clone https://github.com/daelsepara/PixelFilterJS.git ${pfDir}), or --pixelfilterjs=<its folder>.`);
+  process.exit(2);
+}
 const verbose = args.includes('--verbose');
 let seed = Number(opt('seed', '1')) >>> 0;
 const buildDir = path.join(root, 'build/scaler-test');
