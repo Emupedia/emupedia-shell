@@ -158,10 +158,14 @@ export function bindCanvasVideo(core, { picture = null, load = () => import('./d
     asked = true;
     picture.size(width, height);
   }
+  // a picture smaller than the window is stretched with sharp pixels (style.css, .chunky); at Full the browser keeps doing what it did
+  const chunk = () => el.frame.classList.toggle('chunky', divisorOf(el.picturesize.value) > 1);
   if (picture && el.picturesize) {
     el.picturesize.value = String(divisorOf(prefs.get('picturesize', '1')));
+    chunk();
     el.picturesize.addEventListener('change', () => {
       prefs.set('picturesize', String(divisorOf(el.picturesize.value)));
+      chunk();
       ask();
     });
     if (typeof ResizeObserver === 'function') {

@@ -628,6 +628,25 @@ checks['the game is asked for a size once it is up, when the choice changes, and
     throw new Error(`none ${none}, third ${JSON.stringify(third)}, resized ${JSON.stringify(resized)}, full ${JSON.stringify(full)}`);
   }
 };
+checks['a picture smaller than the window is stretched with sharp pixels, and Full is left to the browser as it was'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_VIDEO_SHELL(true));
+  const rendering = `getComputedStyle(document.getElementById('g')).imageRendering`;
+  const pick = (value) => `(() => { const s = document.getElementById('picturesize'); s.value = '${value}'; s.dispatchEvent(new Event('change', { bubbles: true })); return ${rendering}; })()`;
+  const full = await chrome.evaluate(rendering);
+  const third = await chrome.evaluate(pick(3));
+  const quarter = await chrome.evaluate(pick(4));
+  const back = await chrome.evaluate(pick(1));
+  await fresh();
+  await chrome.evaluate(MAKE_VIDEO_SHELL(true, { 't.picturesize': '2' }));
+  const saved = await chrome.evaluate(rendering);
+  await fresh();
+  await chrome.evaluate(MAKE_VIDEO_SHELL(false));
+  const noPicture = await chrome.evaluate(rendering);
+  if (full !== 'auto' || third !== 'pixelated' || quarter !== 'pixelated' || back !== 'auto' || saved !== 'pixelated' || noPicture !== 'auto') {
+    throw new Error(`Full ${full}, Third ${third}, Quarter ${quarter}, Full again ${back}, saved Half ${saved}, no picture option ${noPicture}`);
+  }
+};
 checks['a saved picture size is asked for when the game is up, and not before'] = async () => {
   await fresh();
   await chrome.evaluate(MAKE_VIDEO_SHELL(true, { 't.picturesize': '4' }));
