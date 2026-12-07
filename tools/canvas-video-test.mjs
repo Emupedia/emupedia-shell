@@ -60,6 +60,27 @@ const tests = {
   },
 };
 
+// the code a page downloads when a player first chooses a screen effect: display.js and what it imports, followed through the files like the packing of a game's page does
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const web = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'web');
+function closure(entry) {
+  const seen = new Set(), todo = [entry];
+  while (todo.length) {
+    const file = todo.pop();
+    if (seen.has(file)) continue;
+    seen.add(file);
+    const text = fs.readFileSync(path.join(web, file), 'utf8');
+    for (const m of text.matchAll(/\b(?:import|export)\s*(?:[^'";]*?\bfrom\s*)?['"](\.{1,2}\/[^'"]+)['"]|\bimport\(\s*['"](\.{1,2}\/[^'"]+)['"]\s*\)/g)) todo.push(path.posix.normalize(path.posix.join(path.posix.dirname(file), m[1] ?? m[2])));
+  }
+  return [...seen].sort();
+}
+tests['choosing a first effect downloads display.js and effect-shaders.js, and no scaler code (the WGSL of the effects is another file, for the WebGPU renderer)'] = () => {
+  assert.deepEqual(closure('display.js'), ['display.js', 'effect-shaders.js']);
+  assert.ok(!closure('effect-shaders.js').some((f) => /scaler|lq-table|hqx-table/.test(f)));
+};
+
 let failed = 0;
 for (const [name, run] of Object.entries(tests)) {
   try { run(); console.log(`ok    ${name}`); } catch (e) { failed++; console.log(`FAIL  ${name}\n${e.message}`); }
