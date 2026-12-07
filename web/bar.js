@@ -772,6 +772,7 @@ function describeControls(d) {
   const show = sel('touchmode');
   if (show) d.push({ kind: 'go', label: 'Touch controls', value: chosen(show), help: 'The joystick and buttons for phones and tablets: when they show, how sensitive the joystick is, and which on-screen keyboard comes up.', act: () => { view = { label: 'Touch controls', bind: 'touch', parent: view }; render(true); } });
   if (gameKeysOn()) d.push({ kind: 'go', label: 'Redefine keyboard keys', help: 'Choose the keys of each action: two for most of them. A key does one thing, so a key that another action has is taken from it.', act: () => { view = { label: 'Redefine keyboard keys', bind: 'gamekeys', parent: view }; render(true); } });
+  if (gameKeysOn() && gameKeys.mouse?.buttons.length) d.push({ kind: 'go', label: 'Redefine mouse buttons', help: 'Choose what each button of the mouse, and the wheel, does.', act: () => { view = { label: 'Redefine mouse buttons', bind: 'gamemouse', parent: view }; render(true); } });
   if (KEY_ACTIONS.length) d.push({ kind: 'go', label: 'Redefine keyboard keys', help: remap.keysHelp || 'Choose the key of each action.', act: () => { view = { label: 'Redefine keyboard keys', bind: 'keys', parent: view }; render(true); } });
   if (MOUSE_BUTTONS.length) d.push({ kind: 'go', label: 'Redefine mouse buttons', help: remap.mouseHelp || 'Choose what the left, right and middle button of the mouse do.', act: () => { view = { label: 'Redefine mouse buttons', bind: 'mouse', parent: view }; render(true); } });
   const grab = sel('b-autocapture');                    // (input.js keeps it: a click on the game captures the mouse)
@@ -848,8 +849,9 @@ function describeGameKeys(d) {
   for (const { group, actions } of groupActions(gameKeys.actions)) {
     d.push({ kind: 'grp', label: group });
     for (const action of actions) {
-      for (let slot = 0; slot < gameKeys.slots; slot++) {
-        const key = by.get(action.id)[slot];
+      const have = by.get(action.id);
+      for (let slot = 0, rows = Math.max(gameKeys.slots, have.length + 1); slot < rows; slot++) {       // (a row for every key it has, and always an empty one to add another)
+        const key = have[slot];
         const listening = capturing?.game?.action === action.id && capturing.game.slot === slot;
         d.push({
           kind: 'bind', label: slot ? `${action.label} (key ${slot + 1})` : action.label, value: listening ? 'Press a key…' : key === undefined ? '—' : gameKeys.label(key),
@@ -860,6 +862,29 @@ function describeGameKeys(d) {
   }
   d.push({ kind: 'sep' });
   d.push({ kind: 'action', label: 'Reset the keys', help: 'Give every key the action it has in a new game.', act: resetGameKeys });
+  return d;
+}
+// the mouse buttons of a game that has its own bindings: what each does, and a list of the actions to choose from
+function describeGameMouse(d) {
+  const bindings = gameKeys.read();
+  for (const { key, label } of gameKeys.mouse.buttons) {
+    const command = bindings[key];
+    d.push({
+      kind: 'go', label, value: command === undefined ? 'Nothing' : actionName(command),
+      help: `What the ${label.toLowerCase()} does in the game.`,
+      act: () => { view = { label, parent: view, mouseChoice: key }; render(true); },
+    });
+  }
+  return d;
+}
+function describeGameMouseChoice(d) {
+  const key = view.mouseChoice, now = gameKeys.read()[key];
+  const choose = (action) => { try { gameKeys.bind(key, action); } catch { /* the game cannot take it: the button keeps what it did */ } view = view.parent; render(true); };
+  d.push({ kind: 'opt', label: 'Nothing', checked: now === undefined, help: 'The button does nothing in the game.', act: () => choose(null) });
+  for (const { group, actions } of groupActions(gameKeys.actions)) {
+    d.push({ kind: 'grp', label: group });
+    for (const action of actions) d.push({ kind: 'opt', label: action.label, checked: now === action.id, help: action.help || '', act: () => choose(action.id) });
+  }
   return d;
 }
 function describeMouse(d) {
@@ -974,6 +999,8 @@ function describe() {
     if (view.bind === 'touch') return describeTouch(d);
     if (view.bind === 'keys') return describeKeys(d);
     if (view.bind === 'gamekeys') return describeGameKeys(d);
+    if (view.bind === 'gamemouse') return describeGameMouse(d);
+    if (view.mouseChoice !== undefined) return describeGameMouseChoice(d);
     if (view.bind === 'mouse') return describeMouse(d);
     if (view.bind === 'game') return menu.game.rows(d, ui);
     if (view.bind) return menu.views[view.bind](d, ui);

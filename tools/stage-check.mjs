@@ -156,6 +156,7 @@ const BUILD_KEYS = `(async () => {
   const core = createCore({ id: 't', canvas: document.getElementById('g') });
   window.__calls = [];
   window.__bindings = { w: '+forward', UPARROW: '+forward', SPACE: '+jump', e: '+use' };
+  if (window.__withMouse) window.__bindings.MOUSE1 = '+use';
   window.__ready = true;
   const keys = {
     actions: [
@@ -163,6 +164,7 @@ const BUILD_KEYS = `(async () => {
       { id: '+use', label: 'Use', group: 'Actions', help: 'Buttons and people.' },
     ],
     slots: 2, live: true,
+    ...(window.__withMouse ? { mouse: { buttons: [{ key: 'MOUSE1', label: 'Left button' }, { key: 'MOUSE2', label: 'Right button' }] } } : {}),
     available: () => window.__ready,
     fromEvent: (e) => (e.code === 'F11' ? { refused: 'F11 belongs to the browser.' } : { key: e.key.length === 1 ? e.key.toLowerCase() : e.code }),
     label: (k) => k.toUpperCase(),
@@ -202,7 +204,7 @@ checks['the keys screen lists the groups, each action in as many rows as it has 
   await fresh();
   await chrome.evaluate(BUILD_KEYS);
   const got = await chrome.evaluate(`(async () => { ${KEYS_SCREEN} return screen(); })()`);
-  const want = [['grp', 'Movement', ''], ['row', 'Move forward', 'UPARROW'], ['row', 'Move forward (key 2)', 'W'], ['row', 'Jump', 'SPACE'], ['row', 'Jump (key 2)', '—'],
+  const want = [['grp', 'Movement', ''], ['row', 'Move forward', 'UPARROW'], ['row', 'Move forward (key 2)', 'W'], ['row', 'Move forward (key 3)', '—'], ['row', 'Jump', 'SPACE'], ['row', 'Jump (key 2)', '—'],
     ['grp', 'Actions', ''], ['row', 'Use', 'E'], ['row', 'Use (key 2)', '—'], ['sep', '', ''], ['row', 'Reset the keys', '']];
   if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`got ${JSON.stringify(got)}\n      expected ${JSON.stringify(want)}`);
 };
@@ -220,7 +222,7 @@ checks['a click on a slot, then a key, binds it through the provider, and neithe
     await wait(300);
     return { waiting, seen, calls: window.__calls, now: screen().filter((r) => r[1].startsWith('Use')) };
   })()`);
-  const want = { waiting: 'Press a key…', seen: [], calls: [['f', '+use']], now: [['row', 'Use', 'E'], ['row', 'Use (key 2)', 'F']] };
+  const want = { waiting: 'Press a key…', seen: [], calls: [['f', '+use']], now: [['row', 'Use', 'E'], ['row', 'Use (key 2)', 'F'], ['row', 'Use (key 3)', '—']] };
   if (JSON.stringify(got.waiting) !== JSON.stringify(want.waiting) || JSON.stringify(got.seen) !== '[]' || JSON.stringify(got.calls) !== JSON.stringify(want.calls) || JSON.stringify(got.now) !== JSON.stringify(want.now)) throw new Error(`got ${JSON.stringify(got)}\n      expected ${JSON.stringify(want)}`);
 };
 checks['a key that another action has is taken from it, and the screen says so'] = async () => {
@@ -235,7 +237,7 @@ checks['a key that another action has is taken from it, and the screen says so']
     return { calls: window.__calls, note: s.find((r) => r[0] === 'note'), forward: s.filter((r) => r[1].startsWith('Move forward')), jump: s.filter((r) => r[1].startsWith('Jump')) };
   })()`);
   const ok = JSON.stringify(got.calls) === JSON.stringify([['w', '+jump']]) && got.note && /W no longer does Move forward/.test(got.note[1])
-    && JSON.stringify(got.forward.map((r) => r[2])) === JSON.stringify(['UPARROW', '—']) && JSON.stringify(got.jump.map((r) => r[2])) === JSON.stringify(['SPACE', 'W']);
+    && JSON.stringify(got.forward.map((r) => r[2])) === JSON.stringify(['UPARROW', '—']) && JSON.stringify(got.jump.map((r) => r[2])) === JSON.stringify(['SPACE', 'W', '—']);
   if (!ok) throw new Error(`got ${JSON.stringify(got)}`);
 };
 checks['a key the provider refuses leaves the wait open with the reason; Escape cancels it without a call'] = async () => {
@@ -268,6 +270,43 @@ checks['Leave this key empty unbinds the slot, and Reset the keys asks the provi
   })()`);
   const ok = got.offered && JSON.stringify(got.afterClear.calls) === JSON.stringify([['UPARROW', null]]) && JSON.stringify(got.afterClear.forward) === JSON.stringify(['W', '—'])
     && JSON.stringify(got.calls) === JSON.stringify([['UPARROW', null], ['reset']]) && JSON.stringify(got.jump) === JSON.stringify(['SPACE', '—']);
+  if (!ok) throw new Error(`got ${JSON.stringify(got)}`);
+};
+const WITH_MOUSE = 'window.__withMouse = true;';
+checks['an action with more keys than slots shows all of them and an empty row to add one'] = async () => {
+  await fresh();
+  await chrome.evaluate(WITH_MOUSE + BUILD_KEYS);
+  const got = await chrome.evaluate(`(async () => { ${KEYS_SCREEN} return screen().filter((r) => r[1].startsWith('Use')); })()`);
+  const want = [['row', 'Use', 'E'], ['row', 'Use (key 2)', 'MOUSE1'], ['row', 'Use (key 3)', '—']];
+  if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`got ${JSON.stringify(got)}\n      expected ${JSON.stringify(want)}`);
+};
+checks['the mouse screen lists the provider\'s buttons with their actions, and a choice binds the button through the provider'] = async () => {
+  await fresh();
+  await chrome.evaluate(WITH_MOUSE + BUILD_KEYS);
+  const got = await chrome.evaluate(`(async () => {
+    ${ROWS}
+    const click = async (label) => { [...document.querySelectorAll('#bar-panel .prow')].find((e) => e.querySelector('.rl').textContent.trim() === label).click(); await wait(300); };
+    const labels = () => rows().filter((r) => !r.cls.includes('back') && !r.cls.includes('sep')).map((r) => r.label + (r.value ? ' = ' + r.value : ''));
+    document.querySelector('#b-settings').click();
+    await wait(500);
+    await open('Controls');
+    const controls = labels();
+    await open('Redefine mouse buttons');
+    const screen = labels();
+    await click('Right button');
+    const choices = rows().filter((r) => !r.cls.includes('back')).map((r) => r.label + (r.cls.includes('opt') ? '' : ' (heading)'));
+    await click('Jump');
+    const after = { calls: window.__calls.slice(), screen: labels() };
+    await click('Left button');
+    await click('Nothing');
+    return { controls, screen, choices, after, calls: window.__calls, final: labels() };
+  })()`);
+  const ok = JSON.stringify(got.controls) === JSON.stringify(['Redefine keyboard keys', 'Redefine mouse buttons'])
+    && JSON.stringify(got.screen) === JSON.stringify(['Left button = Use', 'Right button = Nothing'])
+    && JSON.stringify(got.choices) === JSON.stringify(['Nothing', 'Movement (heading)', 'Move forward', 'Jump', 'Actions (heading)', 'Use'])
+    && JSON.stringify(got.after) === JSON.stringify({ calls: [['MOUSE2', '+jump']], screen: ['Left button = Use', 'Right button = Jump'] })
+    && JSON.stringify(got.calls) === JSON.stringify([['MOUSE2', '+jump'], ['MOUSE1', null]])
+    && JSON.stringify(got.final) === JSON.stringify(['Left button = Nothing', 'Right button = Jump']);
   if (!ok) throw new Error(`got ${JSON.stringify(got)}`);
 };
 checks['Export data works when the game answers with a promise'] = async () => {
