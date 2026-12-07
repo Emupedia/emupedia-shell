@@ -1147,6 +1147,71 @@ checks['a game canvas of 0x0 is not drawn and is no error, and the display draws
     throw new Error(`empty ${JSON.stringify(empty)}, sized ${JSON.stringify(sized)}, changed ${JSON.stringify(changed)}`);
   }
 };
+const HAS_EFFECT = `document.getElementById('frame').classList.contains('effect')`;
+checks['the effect class comes with the first copy: until then the game\'s canvas shows'] = async () => {
+  await fresh();
+  await chrome.evaluate(SYNTH(640, 480));
+  const at = await chrome.evaluate(`(() => { window.__display.show('grayscale'); return ${HAS_EFFECT}; })()`);
+  await chrome.waitFor(`window.__display.copies >= 1`, 15000, 'the first copy');
+  const after = await chrome.evaluate(HAS_EFFECT);
+  await fresh();
+  await chrome.evaluate(SYNTH(0, 0));
+  await chrome.evaluate(`window.__display.show('grayscale')`);
+  await sleep(400);
+  const empty = await chrome.evaluate(HAS_EFFECT);
+  if (at || !after || empty) throw new Error(`at show ${at}, after the first copy ${after}, with a 0x0 game canvas ${empty}`);
+};
+checks['a frame with no box is not drawn, and is drawn again when it has one'] = async () => {
+  await fresh();
+  await chrome.evaluate(SYNTH(640, 480));
+  await chrome.evaluate(`window.__display.show('grayscale')`);
+  await chrome.waitFor(`window.__display.copies >= 3`, 15000, 'three copies');
+  await chrome.evaluate(`document.getElementById('frame').style.display = 'none'`);
+  await sleep(150);                                                          // (a frame that was in flight)
+  const a = await chrome.evaluate(`window.__display.copies`);
+  await sleep(400);
+  const b = await chrome.evaluate(`window.__display.copies`);
+  await chrome.evaluate(`document.getElementById('frame').style.display = ''`);
+  await chrome.waitFor(`window.__display.copies >= ${b + 3}`, 15000, 'copies after the box is back');
+  if (a !== b) throw new Error(`${b - a} frames were drawn into a frame with no box`);
+};
+checks['pause() stops the copies and keeps the effect and the last picture, resume() goes on'] = async () => {
+  await fresh();
+  await chrome.evaluate(SYNTH(640, 480));
+  await chrome.evaluate(`window.__display.show('grayscale')`);
+  await chrome.waitFor(`window.__display.copies >= 3`, 15000, 'three copies');
+  await chrome.evaluate(`window.__display.pause()`);
+  await sleep(150);
+  const a = await chrome.evaluate(`({ copies: window.__display.copies, px: ${DISPLAY_PIXELS} })`);
+  await sleep(400);
+  const b = await chrome.evaluate(`({ copies: window.__display.copies, px: ${DISPLAY_PIXELS}, cls: ${HAS_EFFECT}, hidden: document.querySelector('#frame canvas.display').hidden })`);
+  await chrome.evaluate(`window.__display.resume()`);
+  await chrome.waitFor(`window.__display.copies >= ${b.copies + 3}`, 15000, 'copies after resume()');
+  if (a.copies !== b.copies || !b.cls || b.hidden || JSON.stringify(a.px) !== JSON.stringify(b.px) || !isGrey(b.px.left)) throw new Error(`paused ${JSON.stringify(a)}, later ${JSON.stringify(b)}`);
+};
+checks['stop() of the shell pauses the display and start() goes on'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_VIDEO_SHELL(true, { 't.effect': 'grayscale' }));
+  await chrome.waitFor(`window.__shell.picture.display?.copies >= 3`, 15000, 'three copies');
+  await chrome.evaluate(`window.__shell.stop()`);
+  await sleep(150);
+  const a = await chrome.evaluate(`window.__shell.picture.display.copies`);
+  await sleep(400);
+  const b = await chrome.evaluate(`({ copies: window.__shell.picture.display.copies, cls: ${HAS_EFFECT} })`);
+  await chrome.evaluate(`window.__shell.start()`);
+  await chrome.waitFor(`window.__shell.picture.display.copies >= ${b.copies + 3}`, 15000, 'copies after start()');
+  if (a !== b.copies || !b.cls) throw new Error(`after stop() ${a}, later ${JSON.stringify(b)}`);
+};
+checks['an effect chosen after the game has ended is not drawn over and over'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_VIDEO_SHELL(true));
+  await chrome.evaluate(`window.__shell.stop()`);
+  await chrome.evaluate(`(() => { const e = document.getElementById('effect'); e.value = 'grayscale'; e.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await chrome.waitFor(`!!window.__shell.picture.display`, 15000, 'the display');
+  await sleep(400);
+  const got = await chrome.evaluate(`window.__shell.picture.display.copies`);
+  if (got !== 0) throw new Error(`${got} frames were drawn after the game had ended`);
+};
 checks['a lost display context comes back with the effect'] = async () => {
   await fresh();
   await chrome.evaluate(SYNTH(640, 480));

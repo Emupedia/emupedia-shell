@@ -96,7 +96,7 @@ export function brightnessOf(value) {
  * they were when the page was left.
  * picture: { size(width, height) } of the game, when it can take a size.  load(): the module of the display (display.js), asked for the first time an effect other than Off
  * is chosen.  debounce: the quiet, in ms, after a change of the frame's box before the game is asked for a size again.
- * Returns { apply(), display }.  The page calls apply() once the game is up: it is then asked for the size of the choice (not before: there is nothing to ask).  A game that
+ * Returns { apply(), display, stop(), start() }.  The page calls apply() once the game is up: it is then asked for the size of the choice (not before: there is nothing to ask).  A game that
  * is at Full and has never been asked is not asked at all, so a player who touches nothing costs the game nothing.  After that the game is asked again whenever the choice or
  * the frame's box changes: the game takes the size of the window again on its own when the window changes (the engine does), so the shell says it once more.
  */
@@ -104,7 +104,7 @@ export function bindCanvasVideo(core, { picture = null, load = () => import('./d
   const { el, prefs } = core;
 
   // ---- Screen effect
-  let display = null, effect = effectOf(prefs.get('effect', 'off')), wanted = 0;
+  let display = null, effect = effectOf(prefs.get('effect', 'off')), wanted = 0, stopped = false;
   const fail = (message) => {
     effect = 'off';
     if (el.effect) el.effect.value = 'off';
@@ -120,6 +120,7 @@ export function bindCanvasVideo(core, { picture = null, load = () => import('./d
       try { module = await load(); } catch (error) { return fail(error?.message || 'the effects could not be loaded'); }
       if (turn !== wanted) return;                                          // (another choice came while the code loaded)
       display = module.createDisplay({ frame: el.frame, source: el.canvas, onProblem: fail });
+      if (stopped) display.pause();                                         // (the game has ended already)
     }
     display.show(name);
   }
@@ -177,5 +178,9 @@ export function bindCanvasVideo(core, { picture = null, load = () => import('./d
   return {
     apply() { up = true; ask(); },
     get display() { return display; },
+    /** The game has ended: the display stops copying (its effect stays on the last picture). */
+    stop() { stopped = true; display?.pause(); },
+    /** The game runs (again). */
+    start() { stopped = false; display?.resume(); },
   };
 }

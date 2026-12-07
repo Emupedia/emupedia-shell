@@ -85,7 +85,7 @@ export function createCanvasShell(options) {
     storageProblem: page.storageProblem,
     get running() { return core.running; },
     /** For a game with options.picture: the game is up, so it is asked for the size of the Picture size choice (the game's page calls this once its engine runs). */
-    picture: { apply: () => canvasVideo.apply() },
+    picture: { apply: () => canvasVideo.apply(), get display() { return canvasVideo.display; } },
     /** The game's volumes have other values now (another game started): the sliders are set from options.volumes[].get() again. */
     refreshVolumes() { bound?.refresh(); },
     /** Shows the stage (the game's loader is the game's to hide). */
@@ -95,12 +95,14 @@ export function createCanvasShell(options) {
       input.start();
       core.running = true;
       video.start();
+      canvasVideo.start();
       core.el.canvas.focus();
     },
     /** The game does not run any more (it exited or failed). */
     stop() {
       core.running = false;
       video.stop();
+      canvasVideo.stop();
     },
   };
 }
