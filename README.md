@@ -87,7 +87,7 @@ shell.showEnd('Game ended', textTheGameLeft);
 | `bar.menu` | `game` (`value`, `help`, `rows(d, ui)`), `views` (by name), `video(d, ui)`, `master` (props of the Master row), `sound(d, ui)`, `soundValue(ui)`, `option(select, option, ui)`, `after(select, d, ui)`, `top(d, ui)`, `howTo` (`keyboard(kit)`, `middle(kit)`, `more(kit)`), `icons` (row label to icon name). |
 | `bar.remap` | `keys`: `[[iniKey, label, scancode, help]]`; `mouse`: `{ buttons: [[iniKey, label, default]], actions: [[value, label, help]] }`. |
 | `bar.ini` | The game's INI file: `available()`, `text()`, `write(text)`. |
-| `bar.data` | Export and import: `available()`, `files()`, `importable(name)`, `read(entries)` giving `{ lines, later, parts, unusable }`, `apply(parts)`, `accept`, `edition()`. |
+| `bar.data` | Export and import: `available()`, `files()` (the files' names may have folders, `entry/valve/save/x.sav`), `importable(name, path)` (`name` is the last part of the path inside the ZIP file, `path` all of it with slashes: a game with flat files looks at the name, one with folders at the path), `read(entries)` (each `{ name, path, bytes }`) giving `{ lines, later, parts, unusable }`, `apply(parts)`, `accept`, `edition()`. An export with no files says so in a toast (`texts.nothingToExport`). |
 | `bar.about` | `label`, `help`, `prepare(element)` of the game's About view. |
 | `bar.texts` | Wording that should speak of the game: see `TEXTS` in `bar.js`. |
 | `steering` | `current()` (`'0'` keyboard, `'1'` mouse), `set(value)` giving whether the running game changed at once. |
@@ -162,6 +162,7 @@ keys: {
   available() { return true; },              // optional: false until the game has its actions (Controls has no keys rows meanwhile)
   fromEvent(event) { return { key: 'w' }; }, // { key } for a key press, or { refused: 'why' } (the bar says why and keeps waiting)
   label(key) { return 'W'; },                // what a key is called on the screen
+  code(key) { return 'KeyW'; },              // optional: the KeyboardEvent.code that names the picture of a key in How to play ('' for none: a text key)
   read() { return { w: '+forward' }; },      // { key: action id } now, for every key the game knows
   bind(key, id) {},                          // the key does that action (null: nothing); may throw when the game cannot take the key
   reset() {},                                // the game's own defaults
@@ -170,6 +171,15 @@ keys: {
 
 A click on a row waits for the next key, and that key (and its release) goes to the bar and not to the game. A key does one thing: a key another action had is taken from it, and the
 screen says so. Esc leaves the wait, and Leave this key empty clears the row.
+
+**How to play** of a game with a provider is drawn from it when the view opens, so it shows the bindings as they are: a section for each group of the actions, a row for each action that has
+a key (the key pictures of `web/keys/` where `code(key)` gives the code of a key, a text key where not; a mouse button is in the Mouse section and not among the keys), the mouse buttons
+that do something, what the game adds through `bar.menu.howTo.more(kit)` (HTML; `kit` has `capCode`, `capText` and `row`), and a page section: F11, where the bar is, Controls, and, while
+Ask before closing is on, that closing or reloading the page asks first. Pack `web/keys/` with the page (the files are named in code, which a pack that follows the imports does not see).
+The key drawings are Kai Noack's, see Licence.
+
+**The words** of the bar that are about a game with a 320x200 picture and a scaler (the Video and User Interface hover texts, and the help of Ask before closing, which says "the mission") are
+put right for a canvas game: `createCanvasShell` gives the bar `texts.video` and `texts.interface` of its own, and `bar.texts.askLeave` is the game's to word. `bar.texts` comes over all of them.
 
 **Screen effects, Picture size and Brightness** (`canvas-video.js` has the controls and their texts, `display.js` draws the effects, `picture-size.js` the sizes). Every game with its own
 canvas gets Effects (Off and the 19 effects of `effect-shaders.js`, in four groups) and Brightness (50 to 200 percent, 100 by default, a CSS filter on the canvas that shows, none at 100).
