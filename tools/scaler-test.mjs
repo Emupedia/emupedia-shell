@@ -1,4 +1,8 @@
 #!/usr/bin/env node
+// A one-time check, made when the scalers were ported, and not one of the tests that run with every change: it compares them with the code they were ported from, which
+// lives in other repositories (quadplay, DOSBox, js-hqx, depixel-js; each comparison is skipped, with a message, when its checkout is not there).  Run it when a scaler is
+// ported or changed on purpose.
+//
 // Test bench for the pixel-art scalers (native/scalers).  Builds scalers.c for Node, then
 //   - checks every scaler against the JavaScript it was ported from (the functions in quadplay's
 //     tools/scalepix.html, run in a vm with a stub for the page): every output pixel must be identical, on random
