@@ -199,6 +199,7 @@ const BUILD_KEYS = `(async () => {
     slots: 2, live: true,
     ...(window.__withMouse ? { mouse: { buttons: [{ key: 'MOUSE1', label: 'Left button' }, { key: 'MOUSE2', label: 'Right button' }] } } : {}),
     available: () => window.__ready,
+    ...(window.__noCode ? {} : { code: (k) => ({ w: 'KeyW', UPARROW: 'ArrowUp', SPACE: 'Space', e: 'KeyE', q: 'KeyQ' }[k] ?? '') }),
     fromEvent: (e) => (e.code === 'F11' ? { refused: 'F11 belongs to the browser.' } : { key: e.key.length === 1 ? e.key.toLowerCase() : e.code }),
     label: (k) => k.toUpperCase(),
     read: () => ({ ...window.__bindings }),
@@ -213,6 +214,7 @@ const BUILD_KEYS = `(async () => {
       window.__bindings = { w: '+forward', SPACE: '+jump' };
     },
   };
+  window.__keys = keys;
   createBar(core, { keys, about: { label: 'About G', help: 'h' } });
 })()`;
 // opens the screen of the keys, and some helpers to press keys while it waits
@@ -565,6 +567,98 @@ checks['a click on the game after the settings panel gives it the keyboard back,
   if (focused !== 'g') throw new Error(`the focus is on ${focused}`);
 };
 
+
+// How to play of a game with a key provider: what is bound now, drawn with the key pictures (img.cap) where the game gives the code of a key and as text (span.cap-text) where not
+const HOW_TO_PLAY = `(async () => {
+  ${ROWS}
+  document.querySelector('#b-settings').click();
+  await wait(500);
+  await open('How to play');
+  const how = document.querySelector('#bar-panel .how');
+  const caps = (li) => [...li.querySelectorAll('.caps > *')].map((c) => (c.tagName === 'IMG' ? 'img:' + c.alt : 'text:' + c.textContent.trim()));
+  return {
+    sections: [...how.querySelectorAll('.how-sec')].map((section) => ({
+      title: section.querySelector('h3').textContent.trim(),
+      rows: [...section.querySelectorAll('li')].map((li) => ({ caps: caps(li), bold: li.querySelector('b')?.textContent.trim() ?? '', what: li.querySelector('.what')?.textContent.trim() ?? '' })),
+      notes: [...section.querySelectorAll('.how-note')].map((n) => n.textContent.trim()),
+    })),
+    text: how.textContent,
+  };
+})()`;
+
+checks['a game with a key provider has How to play, with the keys as they are bound now and the key pictures where the game gives a code'] = async () => {
+  await fresh();
+  await chrome.evaluate(BUILD_KEYS);
+  await chrome.evaluate(`(() => { window.__keys.actions.push({ id: '+duck', label: 'Duck', group: 'Movement' }); window.__bindings.F9 = '+jump'; window.__bindings.X = '+nothing'; })()`);
+  const got = await chrome.evaluate(HOW_TO_PLAY);
+  const titles = got.sections.map((s) => s.title);
+  const movement = got.sections.find((s) => s.title === 'Movement'), actions = got.sections.find((s) => s.title === 'Actions');
+  // (the keys of an action are in the order of their names, as in the Redefine keys screen: UPARROW before W)
+  const want = {
+    movement: [{ caps: ['img:UPARROW', 'img:W'], what: 'Move forward' }, { caps: ['text:F9', 'img:SPACE'], what: 'Jump' }],
+    actions: [{ caps: ['img:E'], what: 'Use' }],
+  };
+  const simple = (rows) => rows.map((r) => ({ caps: r.caps, what: r.what }));
+  if (JSON.stringify(titles.slice(0, 2)) !== JSON.stringify(['Movement', 'Actions']) || titles.includes('Mouse') || !titles.includes('This page')
+    || JSON.stringify(simple(movement.rows)) !== JSON.stringify(want.movement) || JSON.stringify(simple(actions.rows)) !== JSON.stringify(want.actions)
+    || got.text.includes('Duck') || got.text.includes('+nothing') || got.sections.some((s) => s.rows.some((r) => r.caps.includes('text:X')))) {
+    throw new Error(`got ${JSON.stringify(got.sections.map((s) => [s.title, simple(s.rows)]))}`);
+  }
+};
+checks['the page section of How to play for a canvas game talks of the bar, fullscreen and leaving the page, and of no scaler'] = async () => {
+  await fresh();
+  await chrome.evaluate(BUILD_KEYS);
+  const on = await chrome.evaluate(HOW_TO_PLAY);
+  const page = on.sections.find((s) => s.title === 'This page');
+  const pageText = [page.rows.map((r) => r.caps.join(' ') + ' ' + r.what).join(' '), ...page.notes].join(' ');
+  if (!/F11/.test(pageText) || !/[Ff]ullscreen/.test(pageText) || !/game bar/.test(pageText) || !/Ctrl\+W/.test(pageText) || /scaler|renderer|Num \/|Canvas 2D/i.test(on.text)) throw new Error(`got ${pageText}`);
+};
+checks['How to play for a canvas game does not mention leaving the page when Ask before closing is off'] = async () => {
+  await fresh();
+  await chrome.evaluate(`localStorage.setItem('t.leave', '0')`);
+  await chrome.evaluate(BUILD_KEYS);
+  const got = await chrome.evaluate(HOW_TO_PLAY);
+  if (/Ctrl\+W/.test(got.text) || !/[Ff]ullscreen/.test(got.text)) throw new Error(`got ${got.text}`);
+};
+// from the open How to play back to the list and in again: the view is drawn when it is opened
+const REOPEN_HOW_TO_PLAY = `(async () => {
+  ${ROWS}
+  await back();
+  await open('How to play');
+  const movement = [...document.querySelectorAll('#bar-panel .how-sec')].find((s) => s.querySelector('h3').textContent.trim() === 'Movement');
+  return [...movement.querySelectorAll('.cap')].map((c) => (c.tagName === 'IMG' ? 'img:' + c.alt : 'text:' + c.textContent.trim()));
+})()`;
+checks['How to play follows a change of the bindings, and a game that gives no code gets text keys only'] = async () => {
+  await fresh();
+  await chrome.evaluate(BUILD_KEYS);
+  const first = await chrome.evaluate(HOW_TO_PLAY);
+  await chrome.evaluate(`(() => { window.__bindings.q = '+jump'; })()`);
+  const again = await chrome.evaluate(REOPEN_HOW_TO_PLAY);
+  await fresh();
+  await chrome.evaluate('window.__noCode = true;');
+  await chrome.evaluate(BUILD_KEYS);
+  const plain = await chrome.evaluate(HOW_TO_PLAY);
+  const imgs = plain.sections.filter((s) => s.title !== 'This page').flatMap((s) => s.rows.flatMap((r) => r.caps)).filter((c) => c.startsWith('img:'));      // (the page's own F11 is a picture whatever the game says)
+  if (first.sections[0].rows.some((r) => r.caps.includes('img:Q')) || !again.includes('img:Q') || imgs.length || !plain.sections[0].rows[0].caps.includes('text:W')) {
+    throw new Error(`first ${JSON.stringify(first.sections[0].rows)}, again ${JSON.stringify(again)}, plain ${JSON.stringify(plain.sections[0].rows)}`);
+  }
+};
+checks['How to play lists the mouse buttons that do something, with what they do'] = async () => {
+  await fresh();
+  await chrome.evaluate(WITH_MOUSE);
+  await chrome.evaluate(BUILD_KEYS);
+  const got = await chrome.evaluate(HOW_TO_PLAY);
+  const mouse = got.sections.find((s) => s.title === 'Mouse');
+  // (a mouse button is in the Mouse section and not among the keys of its action)
+  const asKey = got.sections.filter((s) => s.title !== 'Mouse').some((s) => s.rows.some((r) => r.caps.includes('text:MOUSE1')));
+  if (!mouse || JSON.stringify(mouse.rows.map((r) => [r.bold, r.what])) !== JSON.stringify([['Left button', 'Use']]) || asKey) throw new Error(`got ${JSON.stringify(got.sections.map((s) => [s.title, s.rows]))}`);
+};
+checks['a game with no key provider and no INI keys has no How to play row'] = async () => {
+  await fresh();
+  await chrome.evaluate(BUILD_BAR);
+  const got = await chrome.evaluate(`(async () => { ${ROWS} document.querySelector('#b-settings').click(); await wait(500); return rows().filter((r) => r.cls.includes('go')).map((r) => r.label); })()`);
+  if (got.includes('How to play')) throw new Error(`got ${got}`);
+};
 // a canvas shell for the video controls (canvas-video.js): with a `picture` that records what the game is asked for (window.__asked), or without
 const MAKE_VIDEO_SHELL = (picture, prefs = {}) => `(async () => {
   localStorage.clear();

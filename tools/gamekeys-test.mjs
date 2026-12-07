@@ -83,6 +83,10 @@ const tests = {
     bad({ mouse: {} }, 'keys.mouse.buttons');
     assert.throws(() => checkKeysProvider(null), /keys/);
   },
+  'checkKeysProvider takes a code(key) for the key pictures, and says what is wrong with one that is not a function': () => {
+    checkKeysProvider({ ...provider(), code: () => 'KeyW' });
+    assert.throws(() => checkKeysProvider({ ...provider(), code: 5 }), (e) => e.message.includes('keys.code'));
+  },
 };
 
 let failed = 0;
