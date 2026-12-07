@@ -868,6 +868,33 @@ checks['an effect that does not exist is told to onProblem and draws nothing, wi
   const got = await chrome.evaluate(`({ copies: window.__display.copies, problems: window.__problems, errors: window.__errors, cls: document.getElementById('frame').classList.contains('effect') })`);
   if (got.copies !== 0 || got.problems.length !== 1 || got.errors.length || got.cls) throw new Error(`got ${JSON.stringify(got)}`);
 };
+checks['the display draws after the game in every frame, also when the effect was saved and the game\'s own loop starts later'] = async () => {
+  await fresh();
+  const got = await chrome.evaluate(`(async () => {
+    localStorage.clear();
+    localStorage.setItem('t.effect', 'grayscale');
+    const frames = new Map();                                  // the time of a frame -> the loops that ran in it, in order
+    const original = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (callback) => original((now) => {
+      if (callback.name === 'draw' || callback.name === 'tick') { if (!frames.has(now)) frames.set(now, []); frames.get(now).push(callback.name); }
+      return callback(now);
+    });
+    const { createCanvasShell } = await import('/web/canvas-shell.js');
+    const g = document.getElementById('g');
+    window.__shell = createCanvasShell({ id: 't', canvas: g, stage: { label: 'Game' }, sdl: false });
+    window.__shell.show();
+    window.__shell.start();                                    // a saved effect: the display's loop starts now
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    g.width = 64; g.height = 48;                               // the game starts later, as the engine does (after a click and a download)
+    const gl = g.getContext('webgl2', { alpha: false, preserveDrawingBuffer: false });
+    const draw = () => { gl.clearColor(1, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); requestAnimationFrame(draw); };
+    requestAnimationFrame(draw);
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    return [...frames.values()].filter((labels) => labels.includes('draw') && labels.includes('tick')).slice(1);     // (not the frame the game's loop started in: the display's callback for it was asked for before the game was there)
+  })()`);
+  const wrong = got.filter((labels) => labels.indexOf('draw') > labels.indexOf('tick'));
+  if (got.length < 10 || wrong.length) throw new Error(`${got.length} frames had both loops; in ${wrong.length} of them the display ran before the game: ${JSON.stringify(got.slice(0, 3))}`);
+};
 checks['every one of the 19 effects compiles in WebGL 2 and draws a frame'] = async () => {
   await fresh();
   await chrome.evaluate(SYNTH(640, 480));

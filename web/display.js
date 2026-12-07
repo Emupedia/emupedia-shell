@@ -1,6 +1,7 @@
 // The screen effects of a game that draws its own canvas (canvas-video.js has the settings, effect-shaders.js the 19 effects).  The game keeps drawing into its canvas; this
-// makes a WebGL2 canvas of the shell right after it in the frame, copies the game's canvas into a texture on every animation frame (after the game's own draw, which is
-// before this callback because the game asked for its frame first: the picture is gone from the game's canvas once the browser has shown it) and draws the effect on the
+// makes a WebGL2 canvas of the shell right after it in the frame, copies the game's canvas into a texture on every animation frame (after the game's own draw: this callback
+// is asked for from a timer, so that it is after the game's in every frame, whichever loop began first; a canvas that keeps no picture may not have it once the browser has
+// shown it) and draws the effect on the
 // display, one pixel of the display at a time.  The game's canvas stays in the layout and takes the keyboard and the pointer lock as before, but is not painted (opacity 0)
 // while the display shows; the display takes no pointer events.  With no effect (hide(), or show() never called) there is no display canvas, no loop and no copy.
 //
@@ -22,7 +23,7 @@ const VERTEX = '#version 300 es\nin vec2 aPos;\nvoid main() { gl_Position = vec4
  */
 export function createDisplay({ frame, source, onProblem = () => {}, keepBuffer = false }) {
   let canvas = null, gl = null, observer = null;
-  let effect = null, handle = 0, copies = 0, lost = false;
+  let effect = null, handle = 0, timer = 0, copies = 0, lost = false;
   let programs = new Map(), texture = null, texSize = [0, 0];
   let want = [1, 1];                                                         // the size of the display: the frame's box in device pixels
 
@@ -124,10 +125,13 @@ export function createDisplay({ frame, source, onProblem = () => {}, keepBuffer 
     copies++;
   }
 
+  // Callbacks of a frame run in the order they were asked for, and this one has to run after the game's draw. The game's loop may have started after this one (a saved effect
+  // starts here when the page does, the engine when the player has clicked and the files are loaded), so the next frame is asked for from a timer: it runs after every callback
+  // of this frame, and the game's callback for the next frame was asked for in this one. (Asked for from here, a display that began first would stay a frame behind the game.)
   function tick() {
     handle = 0;
     if (!effect) return;
-    handle = requestAnimationFrame(tick);
+    timer = setTimeout(() => { timer = 0; if (effect) handle = requestAnimationFrame(tick); }, 0);
     try {
       draw();
     } catch (error) {
@@ -138,7 +142,8 @@ export function createDisplay({ frame, source, onProblem = () => {}, keepBuffer 
   function hide() {
     effect = null;
     if (handle) cancelAnimationFrame(handle);
-    handle = 0;
+    if (timer) clearTimeout(timer);
+    handle = timer = 0;
     frame.classList.remove('effect');
     if (canvas) canvas.hidden = true;
   }
@@ -152,7 +157,7 @@ export function createDisplay({ frame, source, onProblem = () => {}, keepBuffer 
       measure();
       canvas.hidden = false;
       frame.classList.add('effect');
-      if (!handle) handle = requestAnimationFrame(tick);
+      if (!handle && !timer) handle = requestAnimationFrame(tick);
     },
     /** No effect: the game's canvas shows as it is, and nothing is copied. */
     hide,
