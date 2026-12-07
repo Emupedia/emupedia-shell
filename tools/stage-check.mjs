@@ -169,8 +169,16 @@ const BUILD_KEYS = `(async () => {
     fromEvent: (e) => (e.code === 'F11' ? { refused: 'F11 belongs to the browser.' } : { key: e.key.length === 1 ? e.key.toLowerCase() : e.code }),
     label: (k) => k.toUpperCase(),
     read: () => ({ ...window.__bindings }),
-    bind: (key, action) => { window.__calls.push([key, action]); if (action === null) delete window.__bindings[key]; else window.__bindings[key] = action; },
-    reset: () => { window.__calls.push(['reset']); window.__bindings = { w: '+forward', SPACE: '+jump' }; },
+    bind: (key, action) => {
+      if (window.__failKey === key) throw new Error(key.toUpperCase() + ' cannot be used for the game.');         // (a key the game will not take: nothing is written)
+      window.__calls.push([key, action]);
+      if (action === null) delete window.__bindings[key]; else window.__bindings[key] = action;
+    },
+    reset: () => {
+      if (window.__failReset) throw new Error('F6 could not be set.');
+      window.__calls.push(['reset']);
+      window.__bindings = { w: '+forward', SPACE: '+jump' };
+    },
   };
   createBar(core, { keys, about: { label: 'About G', help: 'h' } });
 })()`;
@@ -270,6 +278,65 @@ checks['Leave this key empty unbinds the slot, and Reset the keys asks the provi
   })()`);
   const ok = got.offered && JSON.stringify(got.afterClear.calls) === JSON.stringify([['UPARROW', null]]) && JSON.stringify(got.afterClear.forward) === JSON.stringify(['W', '—'])
     && JSON.stringify(got.calls) === JSON.stringify([['UPARROW', null], ['reset']]) && JSON.stringify(got.jump) === JSON.stringify(['SPACE', '—']);
+  if (!ok) throw new Error(`got ${JSON.stringify(got)}`);
+};
+checks['a key still held when it is bound keeps its repeats and its release from the game; a key held from before the wait gets its release'] = async () => {
+  await fresh();
+  await chrome.evaluate(BUILD_KEYS);
+  const got = await chrome.evaluate(`(async () => {
+    ${KEYS_SCREEN}
+    const seen = [];
+    for (const capture of [false, true]) for (const type of ['keydown', 'keyup']) addEventListener(type, (e) => seen.push(type + ':' + e.code + (e.repeat ? ':repeat' : '')), capture);
+    const key = (type, code, extra = {}) => document.dispatchEvent(new KeyboardEvent(type, { key: code.slice(-1).toLowerCase(), code, bubbles: true, cancelable: true, ...extra }));
+    key('keydown', 'KeyW');                          // W is already down when the wait starts: the game saw that press
+    await click('Use (key 2)');
+    key('keyup', 'KeyW');                            // released during the wait: the game must get this
+    key('keydown', 'KeyF');                          // bound: the game never sees it, nor its repeats, nor its release
+    key('keydown', 'KeyF', { repeat: true });
+    key('keydown', 'KeyF', { repeat: true });
+    key('keyup', 'KeyF');
+    key('keydown', 'KeyF');                          // a later press of the same key is the game's again
+    const counts = {};
+    for (const s of seen) counts[s] = (counts[s] || 0) + 1;
+    return { counts, calls: window.__calls };
+  })()`);
+  // (each event that reaches window is seen by the capture spy and the bubble spy)
+  const want = { counts: { 'keydown:KeyW': 2, 'keyup:KeyW': 2, 'keydown:KeyF': 2 }, calls: [['f', '+use']] };
+  if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`got ${JSON.stringify(got)}\n      expected ${JSON.stringify(want)}`);
+};
+checks['a key the provider will not take is named by the provider, and the wait stays open'] = async () => {
+  await fresh();
+  await chrome.evaluate(BUILD_KEYS);
+  const got = await chrome.evaluate(`(async () => {
+    ${KEYS_SCREEN}
+    const note = () => (screen().find((r) => r[0] === 'note') || [])[1];
+    window.__failKey = 'q';
+    await click('Use (key 2)');
+    press({ key: 'q', code: 'KeyQ' });
+    await wait(300);
+    const refused = { note: note(), waiting: screen().find((r) => r[1] === 'Use (key 2)')[2], calls: window.__calls.length };
+    return { refused };
+  })()`);
+  const ok = /Q cannot be used for the game\./.test(got.refused.note) && got.refused.waiting === 'Press a key…' && got.refused.calls === 0;
+  if (!ok) throw new Error(`got ${JSON.stringify(got)}`);
+};
+checks['Leave this key empty and Reset the keys report a failure of the game instead of saying they worked'] = async () => {
+  await fresh();
+  await chrome.evaluate(BUILD_KEYS);
+  const got = await chrome.evaluate(`(async () => {
+    ${KEYS_SCREEN}
+    const note = () => (screen().find((r) => r[0] === 'note') || [])[1];
+    window.__failKey = 'e';
+    await click('Use');                                           // the slot that has E
+    await click('Leave this key empty');
+    const cleared = { note: note(), waiting: screen().find((r) => r[1] === 'Use')[2], calls: window.__calls.length };
+    press({ key: 'Escape', code: 'Escape' });
+    await wait(300);
+    window.__failReset = true;
+    await click('Reset the keys');
+    return { cleared, reset: note(), calls: window.__calls.length };
+  })()`);
+  const ok = /E cannot be used for the game\./.test(got.cleared.note) && got.cleared.waiting === 'Press a key…' && got.cleared.calls === 0 && got.reset === 'F6 could not be set.' && got.calls === 0;
   if (!ok) throw new Error(`got ${JSON.stringify(got)}`);
 };
 const WITH_MOUSE = 'window.__withMouse = true;';
