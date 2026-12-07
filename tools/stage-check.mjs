@@ -99,6 +99,73 @@ checks['the core without a canvas option finds the picture, as before'] = async 
   if (JSON.stringify(got) !== JSON.stringify({ canvas: true, scaling: true, capture: true })) throw new Error(`got ${JSON.stringify(got)}`);
 };
 
+// the bar of a stage for a game with its own canvas: the rows of the settings panel, read from its DOM
+const ROWS = `const rows = () => [...document.querySelectorAll('#bar-panel .prow, #bar-panel .prange, #bar-panel .grp, #bar-panel .note, #bar-panel .pinfo, #bar-panel .sep, #bar-panel .ptext')].map((e) => ({
+    cls: (e.getAttribute('class') || '').split(/\\s+/).filter((c) => c !== 'on').sort().join(' '),
+    label: (e.querySelector('.rl') || e).textContent.replace(/\\s+/g, ' ').trim(),
+    value: e.querySelector('.rv') ? e.querySelector('.rv').textContent.trim() : '',
+  }));
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const open = async (label) => { [...document.querySelectorAll('#bar-panel .prow')].find((e) => e.querySelector('.rl').textContent.trim() === label).click(); await wait(400); };
+  const back = async () => { document.querySelector('#bar-panel .prow.back').click(); await wait(400); };`;
+const BUILD_BAR = `(async () => {
+  const { buildStage } = await import('/web/dom.js');
+  const { createCore } = await import('/web/core.js');
+  const { createBar } = await import('/web/bar.js');
+  const { volumeControls } = await import('/web/volumes.js');
+  const vols = [{ id: 'sfx', label: 'Sound effects', help: 'h', dflt: 70, get: () => 70, set() {} }, { id: 'music', label: 'Music', help: 'h', dflt: 100, get: () => 100, set() {} }];
+  const v = volumeControls(vols);
+  buildStage(document.querySelector('main'), { canvas: document.getElementById('g'), label: 'Game', model: v.model, about: '<section class="about-block" data-about="game"><h3>G</h3></section>' });
+  const core = createCore({ id: 't', canvas: document.getElementById('g') });
+  // a Game section that has the data rows, to try Export data with an answer that is a promise
+  window.__files = async () => [{ name: 'save.bin', bytes: new Uint8Array([1, 2, 3]) }];
+  createBar(core, {
+    menu: { sound: v.sound, game: { value: () => 'x', help: 'h', rows: (d, ui) => ui.dataRows(d) } },
+    about: { label: 'About G', help: 'h' },
+    data: { available: () => true, files: window.__files, importable: () => false, read: async () => ({ lines: [], parts: {} }), apply: async () => {} },
+  });
+})()`;
+
+checks['the bar of a canvas stage lists only the sections the game has'] = async () => {
+  await fresh();
+  await chrome.evaluate(BUILD_BAR);
+  const got = await chrome.evaluate(`(async () => {
+    ${ROWS}
+    document.querySelector('#b-settings').click();
+    await wait(500);
+    const out = { top: rows().filter((r) => r.cls.includes('go')).map((r) => r.label) };
+    await open('Sound'); out.sound = rows().filter((r) => !r.cls.includes('back')).map((r) => r.label); await back();
+    await open('User Interface'); out.interface = rows().filter((r) => !r.cls.includes('back') && !r.cls.includes('sep')).map((r) => r.label); await back();
+    await open('Game'); out.game = rows().filter((r) => !r.cls.includes('back') && !r.cls.includes('sep')).map((r) => r.label);
+    return out;
+  })()`);
+  const want = {
+    top: ['Game', 'Sound', 'User Interface', 'About'],
+    sound: ['Master', 'Sound effects', 'Music'],
+    interface: ['FPS counter', 'UI Scale', 'Vertical volume slider', 'Bar position', 'Minimal game bar', 'Minimal bar corner', 'Keep game bar visible', 'Ask before closing the page'],
+    game: ['Export data', 'Import data…', 'Forget data'],
+  };
+  if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`got ${JSON.stringify(got)}\n      expected ${JSON.stringify(want)}`);
+};
+checks['Export data works when the game answers with a promise'] = async () => {
+  await fresh();
+  await chrome.evaluate(BUILD_BAR);
+  const got = await chrome.evaluate(`(async () => {
+    ${ROWS}
+    const made = [];
+    const realCreate = URL.createObjectURL;
+    URL.createObjectURL = (blob) => { made.push({ type: blob.type, size: blob.size }); return realCreate.call(URL, blob); };
+    HTMLAnchorElement.prototype.click = function () { made.push({ download: this.download }); };
+    document.querySelector('#b-settings').click();
+    await wait(500);
+    await open('Game');
+    await open('Export data');
+    await wait(500);
+    return made;
+  })()`);
+  if (got.length !== 2 || got[0].type !== 'application/zip' || !(got[0].size > 100) || !/^t-save-data-\d{8}\.zip$/.test(got[1].download)) throw new Error(`got ${JSON.stringify(got)}`);
+};
+
 let failed = 0;
 try {
   for (const [name, run] of Object.entries(checks)) {

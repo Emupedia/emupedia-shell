@@ -621,8 +621,8 @@ function applySettings(settings) {
 }
 
 // Export data: the game's files (data.files()) and the settings of the page, in a ZIP file that the browser downloads
-function exportData() {
-  const files = data.files();
+async function exportData() {
+  const files = await data.files();                // (a game whose saved games are in IndexedDB answers with a promise)
   if (!files.length) return;
   files.push(settingsFile());
   const now = new Date(), pad = (n) => String(n).padStart(2, '0');
@@ -659,7 +659,7 @@ async function readImport(picked) {
     } else others.push({ name, bytes });
   }
   // { lines, later: what the question lists before and after the page's settings, parts: what apply() keeps, unusable: names it cannot use }
-  const game = data.read(others);
+  const game = await data.read(others);
   got.unusable.push(...(game.unusable || []));
   got.lines = game.lines;
   got.later = game.later || [];
@@ -939,11 +939,16 @@ function describe() {
     return d;
   }
   if (document.body.dataset.storage === 'problem') d.push({ kind: 'note', label: $('#help-storage').textContent });
+  // (a section is listed when the game has something in it: a game with its own canvas has no scaler, no steering and no keys of an INI file to show)
+  const hasVideo = ['scaling', 'renderer', 'effect', 'scan', 'brightness'].some((name) => sel(name));
+  const hasControls = ['control', 'touchmode', 'b-autocapture'].some((name) => sel(name)) || KEY_ACTIONS.length || MOUSE_BUTTONS.length;
   for (const section of SECTIONS) {
     if (section === 'video') {
+      if (!hasVideo) continue;
       const scaler = sel('scaling');
       d.push(goRow('Video', 'video', scaler ? chosen(scaler) : '', T.video));
     } else if (section === 'controls') {
+      if (!hasControls) continue;
       const steer = sel('control');
       d.push(goRow('Controls', 'controls', steer ? chosen(steer) : '', T.controls));
     } else if (section === 'game') {
@@ -956,7 +961,7 @@ function describe() {
   }
   menu.top?.(d, ui);
   d.push({ kind: 'sep' });
-  d.push({ kind: 'go', label: 'How to play', help: T.howto, act: () => { view = { label: 'How to play', bind: 'howto' }; render(true); } });
+  if (KEY_ACTIONS.length || MOUSE_BUTTONS.length || menu.howTo) d.push({ kind: 'go', label: 'How to play', help: T.howto, act: () => { view = { label: 'How to play', bind: 'howto' }; render(true); } });
   d.push({ kind: 'go', label: 'About', help: T.about, act: () => { view = { label: 'About', bind: 'about' }; render(true); } });
   return d;
 }
