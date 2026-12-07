@@ -739,6 +739,60 @@ checks['Export data with nothing to export says so and downloads nothing, and wi
   const some = await exportData('[{ name: "a/b.txt", bytes: new Uint8Array([1, 2, 3]) }]');
   if (!/nothing to export/i.test(none.toast) || !none.shown || none.downloads !== 0 || some.downloads !== 1) throw new Error(`none ${JSON.stringify(none)}, some ${JSON.stringify(some)}`);
 };
+// ---- the audit: a canvas game that gives everything a full one can (a picture size, volumes, key bindings with mouse buttons, data, a Game section, Forget data) against the mapping
+// table of the design (2026-12-07-games-with-their-own-canvas-design.md): every row the table keeps is there, every row it marks "not built" is not
+const FULL_SHELL = `(async () => {
+  localStorage.clear();
+  const { createCanvasShell } = await import('/web/canvas-shell.js');
+  const bindings = { w: '+forward', MOUSE1: '+attack' };
+  window.__shell = createCanvasShell({
+    id: 't', canvas: document.getElementById('g'), stage: { label: 'Game' }, sdl: false,
+    picture: { size() {} },
+    volumes: [{ id: 'sfx', label: 'Sound effects', help: 'h', dflt: 70, get: () => 70, set() {} }, { id: 'music', label: 'Music', help: 'h', dflt: 100, get: () => 100, set() {} }],
+    keys: {
+      actions: [{ id: '+forward', label: 'Move forward', group: 'Movement' }, { id: '+attack', label: 'Primary attack', group: 'Actions' }], slots: 2, live: true,
+      mouse: { buttons: [{ key: 'MOUSE1', label: 'Left mouse button' }] }, available: () => true, fromEvent: (e) => ({ key: e.key }), label: (k) => k, read: () => ({ ...bindings }), bind() {}, reset() {}, code: () => '',
+    },
+    forget: { confirm: 'Forget everything?', clear: async () => {} },
+    bar: {
+      about: { label: 'About G', help: 'h' },
+      data: { available: () => true, accept: '.zip', importable: () => false, read: async () => ({ lines: [], parts: {} }), apply: async () => {}, files: async () => [] },
+      menu: { game: { value: () => '', help: 'Saved games and settings.', rows: (d, ui) => ui.dataRows(d) } },
+    },
+  });
+  window.__shell.show();
+  window.__shell.start();
+})()`;
+
+checks['the rows of a full canvas game are the rows of the mapping table: those it keeps are there, those it marks not built are not'] = async () => {
+  await fresh();
+  await chrome.evaluate(FULL_SHELL);
+  const got = await chrome.evaluate(`(async () => {
+    ${ROWS}
+    document.querySelector('#b-settings').click();
+    await wait(500);
+    const labels = () => rows().filter((r) => !r.cls.includes('back') && !r.cls.includes('sep') && !r.cls.includes('grp') && !r.cls.includes('note')).map((r) => r.label);
+    const out = { top: rows().filter((r) => r.cls.includes('go')).map((r) => r.label), sections: {} };
+    for (const name of ['Game', 'Video', 'Sound', 'Controls', 'User Interface']) { await open(name); out.sections[name] = labels(); await back(); }
+    return out;
+  })()`);
+  // the rows the table keeps (Fullscreen, Master volume and mute and the bar's own buttons are in the bar itself, not in the panel)
+  const want = {
+    top: ['Game', 'Video', 'Sound', 'Controls', 'User Interface', 'How to play', 'About'],
+    sections: {
+      Game: ['Export data', 'Import data…', 'Forget data'],
+      Video: ['Picture size', 'Effects', 'Brightness'],
+      Sound: ['Master', 'Sound effects', 'Music'],
+      Controls: ['Redefine keyboard keys', 'Redefine mouse buttons'],
+      'User Interface': ['FPS counter', 'UI Scale', 'Vertical volume slider', 'Bar position', 'Minimal game bar', 'Minimal bar corner', 'Keep game bar visible', 'Ask before closing the page'],
+    },
+  };
+  // the rows it marks "not built": the scaler, its scale, the renderer, the frame rate, the sub-pixel scroll, the shape, the widescreen filler, steering, touch, Capture mouse
+  const notBuilt = ['Scaler', 'Scale', 'Renderer', 'Frame rate', 'Sub-pixel scroll', 'Shape', 'Widescreen filler', 'Steer with', 'Touch controls', 'Capture mouse', 'Capture mouse on click', 'Scanlines'];
+  const all = [...got.top, ...Object.values(got.sections).flat()];
+  const present = notBuilt.filter((label) => all.includes(label));
+  if (JSON.stringify(got) !== JSON.stringify(want) || present.length) throw new Error(`got ${JSON.stringify(got)}\n      expected ${JSON.stringify(want)}\n      rows that are marked not built and are there: ${JSON.stringify(present)}`);
+};
 // a canvas shell for the video controls (canvas-video.js): with a `picture` that records what the game is asked for (window.__asked), or without
 const MAKE_VIDEO_SHELL = (picture, prefs = {}) => `(async () => {
   localStorage.clear();
