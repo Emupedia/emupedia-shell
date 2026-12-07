@@ -76,6 +76,29 @@ const checks = {
   },
 };
 
+// the core finds the elements of the stage
+checks['the core takes the game\'s canvas, and has nothing for what the canvas kind lacks'] = async () => {
+  await fresh();
+  await chrome.evaluate(BUILD_CANVAS);
+  const got = await chrome.evaluate(`(async () => {
+    const { createCore } = await import('/web/core.js');
+    const core = createCore({ id: 't', canvas: document.getElementById('g') });
+    return { canvas: core.el.canvas === document.getElementById('g'), frame: !!core.el.frame, full: !!core.el.full, sound: !!core.el.sound, scaling: core.el.scaling, capture: core.el.capture, wide: core.el.wide, shape: core.el.shape };
+  })()`);
+  const want = { canvas: true, frame: true, full: true, sound: true, scaling: null, capture: null, wide: null, shape: null };
+  if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`got ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`);
+};
+checks['the core without a canvas option finds the picture, as before'] = async () => {
+  await fresh();
+  await chrome.evaluate(BUILD_DOS);
+  const got = await chrome.evaluate(`(async () => {
+    const { createCore } = await import('/web/core.js');
+    const core = createCore({ id: 't' });
+    return { canvas: core.el.canvas === document.querySelector('#screen'), scaling: !!core.el.scaling, capture: !!core.el.capture };
+  })()`);
+  if (JSON.stringify(got) !== JSON.stringify({ canvas: true, scaling: true, capture: true })) throw new Error(`got ${JSON.stringify(got)}`);
+};
+
 let failed = 0;
 try {
   for (const [name, run] of Object.entries(checks)) {

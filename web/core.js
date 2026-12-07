@@ -3,10 +3,12 @@
 
 import { createPrefs } from './prefs.js';
 
-export function createCore({ id }) {
+// canvas: the game's own canvas, when the stage was built for one (dom.js, buildStage's canvas option); else the 320x200 picture's.  An element the stage does not have
+// is null in el.
+export function createCore({ id, canvas }) {
   const $ = (sel) => document.querySelector(sel);
   const el = {
-    stage: $('#stage'), frame: $('#frame'), canvas: $('#screen'), backdrop: $('#backdrop'), scanmask: $('#scanmask'),
+    stage: $('#stage'), frame: $('#frame'), canvas: canvas || $('#screen'), backdrop: $('#backdrop'), scanmask: $('#scanmask'),
     toast: $('#toast'), stats: $('#stats'), fps: $('#fps'),
     overlay: $('#overlay'), overlayTitle: $('#overlay-title'), overlayText: $('#overlay-text'), restart: $('#restart'),
     barPanel: $('#bar-panel'), full: $('#b-full'), capture: $('#b-capture'), aspect: $('#b-aspect'), wide: $('#b-wide'), sound: $('#b-sound'), volume: $('#volume'),
