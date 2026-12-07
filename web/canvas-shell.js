@@ -11,6 +11,7 @@
 // README.md describes the options.
 
 import { createBar } from './bar.js';
+import { canvasVideoModel } from './canvas-video.js';
 import { createCore } from './core.js';
 import { buildStage } from './dom.js';
 import { checkKeysProvider } from './gamekeys.js';
@@ -27,6 +28,7 @@ import { bindVolumes, volumeControls } from './volumes.js';
  * options.stage           see buildStage (dom.js): label, model, about, soundHint, storageHint, texts
  * options.bar             see createBar (bar.js): menu, texts, about, data, restart
  * options.volumes         the game's own volumes, see volumes.js: they get sliders in the Sound section, under the master volume
+ * options.picture         { size(width, height) }: the game can be told the size, in pixels, to draw its picture at (the Picture size row of the Video section); optional
  * options.keys            a game that keeps its own key bindings (see gamekeys.js): a provider, and Controls has its Redefine keyboard keys screen
  * options.forget          see createPage (page.js): confirm, clear
  * options.fullscreenKeys  see createPage (page.js): the keys Keyboard Lock is asked for in fullscreen (default: Escape)
@@ -35,10 +37,12 @@ import { bindVolumes, volumeControls } from './volumes.js';
 export function createCanvasShell(options) {
   const { id, canvas } = options;
   if (!canvas) throw new Error('createCanvasShell needs the canvas of the game');
+  if (options.picture && typeof options.picture.size !== 'function') throw new Error('options.picture.size must be a function');
   const volumes = options.volumes?.length ? volumeControls(options.volumes) : null;
 
-  // the game's own volumes: their sliders in the model, and their rows after the ones the game's menu adds to the Sound section
-  const stageOptions = { ...options.stage, canvas, model: `${options.stage?.model || ''}${volumes ? `\n${volumes.model}\n` : ''}` };
+  // the game's own volumes: their sliders in the model, and their rows after the ones the game's menu adds to the Sound section; and the picture settings (canvas-video.js:
+  // Picture size when the game can take a size, Screen effect, Brightness), whose rows the bar's Video section builds
+  const stageOptions = { ...options.stage, canvas, model: `${options.stage?.model || ''}${volumes ? `\n${volumes.model}\n` : ''}\n${canvasVideoModel({ picture: !!options.picture })}` };
   if (options.keys) checkKeysProvider(options.keys);
   const barOptions = { ...options.bar, menu: { ...options.bar?.menu }, keys: options.keys };
   if (volumes) {

@@ -113,7 +113,7 @@ code, kbd {
 .frame.smooth .gl-screen { image-rendering: auto; }
 #screen.gpu { opacity: 0; }
 /* Brightness (host.js): the picture, under the scanline mask, which keeps its dark rows */
-.frame.bright #screen, .frame.bright .gl-screen { filter: brightness(var(--bright)); }
+.frame.bright #screen, .frame.bright .gl-screen, .frame.bright .game-canvas, .frame.bright .display { filter: brightness(var(--bright)); }
 
 /* what a shortcut key just did (or a hint, such as when the sound starts), for a moment over the picture.  It is over the picture like the bar, so it follows the UI Scale (--u, below);
  * a long one at a large size in a narrow window wraps instead of running out of the picture */

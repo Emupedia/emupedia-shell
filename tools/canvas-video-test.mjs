@@ -1,0 +1,62 @@
+// Checks web/canvas-video.js (the Picture size, Screen effect and Brightness controls of a game that draws its own canvas: the table of the 19 effects with their texts, the
+// HTML of the settings model, what a saved choice means) with plain data, no browser.   node tools/canvas-video-test.mjs
+import assert from 'node:assert/strict';
+import { EFFECT_NAMES } from '../web/effect-shaders.js';
+import { EFFECT_CHOICES, canvasVideoModel, effectOf } from '../web/canvas-video.js';
+
+const CELLS_SENTENCE = 'At Full size a cell of the picture is one screen pixel and this shows little; a smaller Picture size shows it.';
+const count = (text, part) => text.split(part).length - 1;
+
+const tests = {
+  'the table has the 19 effects of effect-shaders.js, each with a label, a group and a help': () => {
+    assert.equal(EFFECT_CHOICES.length, 19);
+    assert.deepEqual(EFFECT_CHOICES.map((c) => c.value).sort(), [...EFFECT_NAMES].sort());
+    for (const c of EFFECT_CHOICES) for (const key of ['label', 'group', 'help']) assert.ok(typeof c[key] === 'string' && c[key].trim().length >= 2, `${c.value}.${key}`);
+    assert.deepEqual([...new Set(EFFECT_CHOICES.map((c) => c.group))], ['CRT', 'LCD and handhelds', 'Colour', 'Image']);
+  },
+  'the effects of the CRT and LCD and handhelds groups, and only they, end their help with the sentence about cells': () => {
+    for (const c of EFFECT_CHOICES) {
+      const draws = c.group === 'CRT' || c.group === 'LCD and handhelds';
+      assert.equal(c.cells, draws, c.value);
+      assert.equal(c.help.endsWith(CELLS_SENTENCE), draws, c.value);
+      if (!draws) assert.ok(!c.help.includes('At Full size'), c.value);
+    }
+  },
+  'no label or help talks of a scaler, a renderer or a GPU (a canvas game has none of them)': () => {
+    for (const c of EFFECT_CHOICES) assert.ok(!/scaler|renderer|GPU/i.test(`${c.label} ${c.help}`), c.value);
+    assert.ok(!/scaler|renderer|GPU/i.test(canvasVideoModel({ picture: true })));
+  },
+  'a saved effect is itself when it is off or one of the 19, else off': () => {
+    assert.equal(effectOf('crt'), 'crt');
+    assert.equal(effectOf('off'), 'off');
+    for (const bad of ['bogus', null, undefined, '', 'CRT', 3]) assert.equal(effectOf(bad), 'off', String(bad));
+  },
+  'the model has the three controls once each, the effect list with Off and the 19 in four groups, and a brightness that starts at 100': () => {
+    const html = canvasVideoModel({ picture: true });
+    for (const id of ['picturesize', 'effect', 'brightness']) assert.equal(count(html, `id="${id}"`), 1, id);
+    const effect = html.slice(html.indexOf('id="effect"'), html.indexOf('</select>', html.indexOf('id="effect"')));
+    assert.equal(count(effect, '<option value="'), 20);
+    assert.ok(effect.includes('<option value="off"'));
+    for (const group of ['CRT', 'LCD and handhelds', 'Colour', 'Image']) assert.ok(effect.includes(`<optgroup label="${group}"`), group);
+    assert.match(html, /id="brightness" type="range" min="50" max="200" step="5" value="100" data-default="100"/);
+  },
+  'the picture size list is Full, Half, Third, Quarter, and the smaller ones say how many screen pixels a cell is': () => {
+    const html = canvasVideoModel({ picture: true });
+    const size = html.slice(html.indexOf('id="picturesize"'), html.indexOf('</select>', html.indexOf('id="picturesize"')));
+    assert.deepEqual([...size.matchAll(/<option value="(\d)"[^>]*>([^<]*)</g)].map((m) => [m[1], m[2]]), [['1', 'Full'], ['2', 'Half'], ['3', 'Third'], ['4', 'Quarter']]);
+    for (const n of [2, 3, 4]) assert.match(size, new RegExp(`value="${n}"[^>]*data-help="[^"]*${n} screen pixels`), String(n));
+  },
+  'a game that cannot take a size has no Picture size control': () => {
+    const html = canvasVideoModel({ picture: false });
+    assert.equal(count(html, 'picturesize'), 0);
+    assert.equal(count(html, 'id="effect"'), 1);
+    assert.equal(count(html, 'id="brightness"'), 1);
+  },
+};
+
+let failed = 0;
+for (const [name, run] of Object.entries(tests)) {
+  try { run(); console.log(`ok    ${name}`); } catch (e) { failed++; console.log(`FAIL  ${name}\n${e.message}`); }
+}
+console.log(failed ? `${failed} failed` : `${Object.keys(tests).length} passed`);
+process.exit(failed ? 1 : 0);

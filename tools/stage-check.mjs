@@ -12,6 +12,7 @@ import { launchChrome, serveFolder, sleep } from './lib/chrome.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SNAPSHOT = path.join(root, 'build', 'stage-indexed.html');
+const ONLY = process.argv.find((a) => a.startsWith('--only='))?.slice(7);        // --only=<text>: just the checks whose name has it
 
 const PAGE = '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/web/style.css"><body><main></main><canvas id="g" width="640" height="480"></canvas></body>';
 
@@ -22,6 +23,8 @@ const PICTURE_ONLY = ['b-aspect', 'b-capture', 'b-wide', 'backdrop', 'scanmask',
 
 const server = await serveFolder(root, 0, { '/check.html': PAGE });
 const chrome = await launchChrome({ port: 9400 + Math.floor(Math.random() * 90) });
+// a page that has had a real click asks before it is left (the shell's "Ask before closing"): accept, or the next navigation never ends
+chrome.onEvent((event) => { if (event.method === 'Page.javascriptDialogOpening') chrome.send('Page.handleJavaScriptDialog', { accept: true }).catch(() => {}); });
 const fresh = async () => { await chrome.navigate(`${server.url}check.html`); await chrome.waitFor(`document.readyState === 'complete' && !!document.querySelector('main')`, 10000, 'the page'); };
 
 // the ids of the stage outside its settings model, and of the model (without the help texts)
@@ -532,9 +535,73 @@ checks['a click on the game after the settings panel gives it the keyboard back,
   if (focused !== 'g') throw new Error(`the focus is on ${focused}`);
 };
 
+// a canvas shell for the video controls (canvas-video.js): with a `picture` that records what the game is asked for (window.__asked), or without
+const MAKE_VIDEO_SHELL = (picture) => `(async () => {
+  localStorage.clear();
+  const { createCanvasShell } = await import('/web/canvas-shell.js');
+  window.__asked = [];
+  window.__shell = createCanvasShell({ id: 't', canvas: document.getElementById('g'), stage: { label: 'Game' }, sdl: false${picture ? ', picture: { size: (width, height) => window.__asked.push([width, height]) }' : ''} });
+  window.__shell.show();
+  window.__shell.start();
+})()`;
+const VIDEO_ROWS = `(async () => {
+  ${ROWS}
+  document.querySelector('#b-settings').click();
+  await wait(500);
+  await open('Video');
+  return rows().filter((r) => !r.cls.includes('back') && !r.cls.includes('sep')).map((r) => r.label);
+})()`;
+
+checks['the Video section of a canvas shell has Picture size, Effects and Brightness, and no Picture size without a picture option'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_VIDEO_SHELL(true));
+  const withPicture = await chrome.evaluate(VIDEO_ROWS);
+  await fresh();
+  await chrome.evaluate(MAKE_VIDEO_SHELL(false));
+  const without = await chrome.evaluate(VIDEO_ROWS);
+  if (JSON.stringify(withPicture) !== JSON.stringify(['Picture size', 'Effects', 'Brightness']) || JSON.stringify(without) !== JSON.stringify(['Effects', 'Brightness'])) {
+    throw new Error(`with: ${JSON.stringify(withPicture)}, without: ${JSON.stringify(without)}`);
+  }
+};
+checks['the Effects row of a canvas game opens Off and the four groups of effects, a group opens its effects, and nothing talks of a scaler'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_VIDEO_SHELL(true));
+  const got = await chrome.evaluate(`(async () => {
+    ${ROWS}
+    document.querySelector('#b-settings').click();
+    await wait(500);
+    await open('Video');
+    const row = [...document.querySelectorAll('#bar-panel .prow')].find((e) => e.querySelector('.rl').textContent.trim() === 'Effects');
+    const value = row.querySelector('.rv').textContent.trim();
+    row.click();
+    await wait(400);
+    const labels = () => [...document.querySelectorAll('#bar-panel .prow')].filter((e) => !e.classList.contains('back')).map((e) => e.querySelector('.rl').textContent.trim());
+    const choices = labels();
+    let text = document.querySelector('#bar-panel').textContent;
+    await open('CRT');
+    const crt = labels();
+    text += document.querySelector('#bar-panel').textContent;
+    await back();
+    await open('Image');
+    const image = labels();
+    return { value, choices, crt, image, text };
+  })()`);
+  const want = { value: 'Off', choices: ['Off', 'CRT', 'LCD and handhelds', 'Colour', 'Image'], crt: ['CRT', 'Flat CRT', 'zfast CRT', 'Dot mask', 'Phosphor', 'TV', 'TV (interlaced)'], image: ['Neon', 'Emboss', 'Kuwahara'] };
+  if (JSON.stringify({ value: got.value, choices: got.choices, crt: got.crt, image: got.image }) !== JSON.stringify(want) || /scaler|renderer|GPU/i.test(got.text)) throw new Error(`got ${JSON.stringify({ ...got, text: got.text.slice(0, 80) })}`);
+};
+checks['a canvas shell with a picture that is not a function is refused'] = async () => {
+  await fresh();
+  const message = await chrome.evaluate(`(async () => {
+    const { createCanvasShell } = await import('/web/canvas-shell.js');
+    try { createCanvasShell({ id: 't', canvas: document.getElementById('g'), stage: { label: 'Game' }, picture: {} }); return 'no error'; } catch (e) { return e.message; }
+  })()`);
+  if (message !== 'options.picture.size must be a function') throw new Error(message);
+};
+
 let failed = 0;
 try {
   for (const [name, run] of Object.entries(checks)) {
+    if (ONLY && !name.includes(ONLY)) continue;
     try { await run(); console.log(`ok    ${name}`); } catch (e) { failed++; console.log(`FAIL  ${name}\n      ${e.message}`); }
   }
 } finally {
