@@ -180,6 +180,36 @@ checks['an import hands the game the path of each file in the ZIP file as well a
   const want = [['q.sav', 'hc/valve/save/q.sav'], ['q.sav', 'dayone/valve/save/q.sav']];
   if (JSON.stringify(got.importable.slice(0, 2)) !== JSON.stringify(want) || JSON.stringify(got.read) !== JSON.stringify(want) || !got.confirm.includes('two saved games')) throw new Error(`got ${JSON.stringify(got)}`);
 };
+checks['Import data tells the game the name, the path and the size of a file, from a ZIP file and loose'] = async () => {
+  await fresh();
+  const got = await chrome.evaluate(`(async () => {
+    const { buildStage } = await import('/web/dom.js');
+    const { createCore } = await import('/web/core.js');
+    const { createBar } = await import('/web/bar.js');
+    const { makeZip } = await import('/web/zip.js');
+    buildStage(document.querySelector('main'), { canvas: document.getElementById('g'), label: 'Game', model: '', about: '' });
+    const core = createCore({ id: 't', canvas: document.getElementById('g') });
+    const calls = [];
+    createBar(core, { data: {
+      available: () => true, files: async () => [], accept: '.zip',
+      importable: (name, path, size) => { calls.push([name, path, size]); return false; },
+      read: async () => ({ lines: [], later: [], unusable: [], parts: {} }),
+      apply: async () => {},
+    } });
+    window.alert = () => {};
+    const zip = makeZip([{ name: 'hc/valve/save/q.sav', bytes: new Uint8Array(4) }, { name: 'readme.txt', bytes: new Uint8Array(9) }]);
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([zip], 'export.zip'));
+    transfer.items.add(new File([new Uint8Array(3)], 'loose.sav'));
+    const input = document.getElementById('pick-import');
+    input.files = transfer.files;
+    input.dispatchEvent(new Event('change'));
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    return calls;
+  })()`);
+  const want = [['q.sav', 'hc/valve/save/q.sav', 4], ['readme.txt', 'readme.txt', 9], ['loose.sav', 'loose.sav', 3]];
+  if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`got ${JSON.stringify(got)}`);
+};
 // the same bar with a game's own key provider (web/gamekeys.js): bindings in memory, the calls it gets recorded
 const BUILD_KEYS = `(async () => {
   const { buildStage } = await import('/web/dom.js');
