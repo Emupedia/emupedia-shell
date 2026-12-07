@@ -536,8 +536,9 @@ checks['a click on the game after the settings panel gives it the keyboard back,
 };
 
 // a canvas shell for the video controls (canvas-video.js): with a `picture` that records what the game is asked for (window.__asked), or without
-const MAKE_VIDEO_SHELL = (picture) => `(async () => {
+const MAKE_VIDEO_SHELL = (picture, prefs = {}) => `(async () => {
   localStorage.clear();
+  for (const [key, value] of Object.entries(${JSON.stringify(prefs)})) localStorage.setItem(key, value);
   const { createCanvasShell } = await import('/web/canvas-shell.js');
   window.__asked = [];
   window.__shell = createCanvasShell({ id: 't', canvas: document.getElementById('g'), stage: { label: 'Game' }, sdl: false${picture ? ', picture: { size: (width, height) => window.__asked.push([width, height]) }' : ''} });
@@ -588,6 +589,123 @@ checks['the Effects row of a canvas game opens Off and the four groups of effect
   })()`);
   const want = { value: 'Off', choices: ['Off', 'CRT', 'LCD and handhelds', 'Colour', 'Image'], crt: ['CRT', 'Flat CRT', 'zfast CRT', 'Dot mask', 'Phosphor', 'TV', 'TV (interlaced)'], image: ['Neon', 'Emboss', 'Kuwahara'] };
   if (JSON.stringify({ value: got.value, choices: got.choices, crt: got.crt, image: got.image }) !== JSON.stringify(want) || /scaler|renderer|GPU/i.test(got.text)) throw new Error(`got ${JSON.stringify({ ...got, text: got.text.slice(0, 80) })}`);
+};
+// ---- the video controls act on the game (canvas-video.js, bindCanvasVideo) ----
+// what the shell should ask for with the frame's box as it is now: [width, height] of pictureSize for the divisor
+const EXPECT_ASK = (divisor) => `(() => { const f = document.getElementById('frame'); return [Math.max(1, Math.round(f.clientWidth * devicePixelRatio / ${divisor})), Math.max(1, Math.round(f.clientHeight * devicePixelRatio / ${divisor}))]; })()`;
+// chooses a list entry of the Video section through the panel: the row, then the choice (a group of effects: the row, the group, the choice)
+const CHOOSE = (...path) => `(async () => {
+  ${ROWS}
+  document.querySelector('#b-settings').click();
+  await wait(500);
+  await open('Video');
+  for (const label of ${JSON.stringify(path)}) await open(label);
+})()`;
+// the same from where a choice leaves the panel: open, at the list the choice was made in
+const CHOOSE_AGAIN = (...path) => `(async () => {
+  ${ROWS}
+  for (const label of ${JSON.stringify(path)}) await open(label);
+})()`;
+const ask = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+checks['the game is asked for a size once it is up, when the choice changes, and after the frame has changed and been quiet'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_VIDEO_SHELL(true));
+  await chrome.evaluate(`window.__shell.picture.apply()`);
+  const none = await chrome.evaluate(`window.__asked.length`);                      // Full, and never asked: nothing for the game
+  await chrome.evaluate(CHOOSE('Picture size', 'Third'));
+  await sleep(300);
+  const third = await chrome.evaluate(`({ asked: window.__asked.slice(), want: ${EXPECT_ASK(3)}, saved: localStorage.getItem('t.picturesize'), select: document.getElementById('picturesize').value })`);
+  // ten changes of the frame's width in a row, 15 ms apart, are one ask after the quiet
+  await chrome.evaluate(`(async () => { const f = document.getElementById('frame'); for (let i = 0; i < 10; i++) { f.style.width = (700 + i * 5) + 'px'; await new Promise((r) => setTimeout(r, 15)); } })()`);
+  await sleep(500);
+  const resized = await chrome.evaluate(`({ asked: window.__asked.slice(), want: ${EXPECT_ASK(3)} })`);
+  await chrome.evaluate(CHOOSE_AGAIN('Full'));
+  await sleep(300);
+  const full = await chrome.evaluate(`({ asked: window.__asked.slice(), want: ${EXPECT_ASK(1)} })`);
+  if (none !== 0 || third.asked.length !== 1 || !ask(third.asked[0], third.want) || third.saved !== '3' || third.select !== '3'
+    || resized.asked.length !== 2 || !ask(resized.asked[1], resized.want) || full.asked.length !== 3 || !ask(full.asked[2], full.want)) {
+    throw new Error(`none ${none}, third ${JSON.stringify(third)}, resized ${JSON.stringify(resized)}, full ${JSON.stringify(full)}`);
+  }
+};
+checks['a saved picture size is asked for when the game is up, and not before'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_VIDEO_SHELL(true, { 't.picturesize': '4' }));
+  await sleep(300);
+  const before = await chrome.evaluate(`window.__asked.length`);
+  await chrome.evaluate(`window.__shell.picture.apply()`);
+  const after = await chrome.evaluate(`({ asked: window.__asked.slice(), want: ${EXPECT_ASK(4)}, select: document.getElementById('picturesize').value })`);
+  if (before !== 0 || after.asked.length !== 1 || !ask(after.asked[0], after.want) || after.select !== '4') throw new Error(`before ${before}, after ${JSON.stringify(after)}`);
+};
+checks['at a device pixel ratio of 1.5 the game is asked for the frame in device pixels over the divisor'] = async () => {
+  await fresh();
+  try {
+    await chrome.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1.5, mobile: false });
+    await sleep(200);
+    await chrome.evaluate(MAKE_VIDEO_SHELL(true, { 't.picturesize': '3' }));
+    await chrome.evaluate(`window.__shell.picture.apply()`);
+    const got = await chrome.evaluate(`({ asked: window.__asked.slice(), want: ${EXPECT_ASK(3)}, dpr: devicePixelRatio, box: [document.getElementById('frame').clientWidth, document.getElementById('frame').clientHeight] })`);
+    if (got.dpr !== 1.5 || got.asked.length !== 1 || !ask(got.asked[0], got.want) || got.want[0] !== Math.round(got.box[0] * 1.5 / 3)) throw new Error(`got ${JSON.stringify(got)}`);
+  } finally {
+    await chrome.send('Emulation.clearDeviceMetricsOverride');
+  }
+};
+checks['saved choices that are not valid are the defaults, and nothing throws'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_VIDEO_SHELL(true, { 't.picturesize': '7', 't.effect': 'bogus', 't.brightness': 'abc' }));
+  await chrome.evaluate(`window.__shell.picture.apply()`);
+  await sleep(300);
+  const got = await chrome.evaluate(`({ size: document.getElementById('picturesize').value, effect: document.getElementById('effect').value, brightness: document.getElementById('brightness').value,
+    asked: window.__asked.length, cls: document.getElementById('frame').classList.contains('effect') || document.getElementById('frame').classList.contains('bright') })`);
+  if (got.size !== '1' || got.effect !== 'off' || got.brightness !== '100' || got.asked !== 0 || got.cls) throw new Error(`got ${JSON.stringify(got)}`);
+};
+checks['choosing an effect in the panel shows it over the game, Off takes it away, and a saved effect shows from the start'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_VIDEO_SHELL(true));
+  await chrome.evaluate(CHOOSE('Effects', 'Image', 'Neon'));
+  await chrome.waitFor(`document.getElementById('frame').classList.contains('effect')`, 10000, 'the effect class');
+  const on = await chrome.evaluate(`({ saved: localStorage.getItem('t.effect'), canvas: !!document.querySelector('#frame canvas.display'), select: document.getElementById('effect').value })`);
+  await chrome.evaluate(`(async () => { document.getElementById('effect').value = 'off'; document.getElementById('effect').dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  await sleep(200);
+  const off = await chrome.evaluate(`({ saved: localStorage.getItem('t.effect'), cls: document.getElementById('frame').classList.contains('effect') })`);
+  await fresh();
+  await chrome.evaluate(MAKE_VIDEO_SHELL(true, { 't.effect': 'grayscale' }));
+  await chrome.waitFor(`document.getElementById('frame').classList.contains('effect')`, 10000, 'the saved effect');
+  if (on.saved !== 'neon' || !on.canvas || on.select !== 'neon' || off.saved !== 'off' || off.cls) throw new Error(`on ${JSON.stringify(on)}, off ${JSON.stringify(off)}`);
+};
+checks['an effect that cannot be loaded goes back to Off with a toast, and the choice is kept as Off'] = async () => {
+  await fresh();
+  const got = await chrome.evaluate(`(async () => {
+    localStorage.clear();
+    const { buildStage } = await import('/web/dom.js');
+    const { createCore } = await import('/web/core.js');
+    const { canvasVideoModel, bindCanvasVideo } = await import('/web/canvas-video.js');
+    buildStage(document.querySelector('main'), { canvas: document.getElementById('g'), label: 'G', model: canvasVideoModel({ picture: false }), about: '' });
+    const core = createCore({ id: 't', canvas: document.getElementById('g') });
+    bindCanvasVideo(core, { load: () => Promise.reject(new Error('no network')) });
+    const select = document.getElementById('effect');
+    select.value = 'crt';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 300));
+    return { value: select.value, saved: localStorage.getItem('t.effect'), toast: document.getElementById('toast').textContent, cls: document.getElementById('frame').classList.contains('effect') };
+  })()`);
+  if (got.value !== 'off' || got.saved !== 'off' || !got.toast.includes('Screen effect') || !got.toast.includes('no network') || got.cls) throw new Error(`got ${JSON.stringify(got)}`);
+};
+checks['brightness sets the filter variable and the class, and 100 takes them away'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_VIDEO_SHELL(false));
+  const got = await chrome.evaluate(`(async () => {
+    const b = document.getElementById('brightness'), f = document.getElementById('frame');
+    const set = (v) => { b.value = String(v); b.dispatchEvent(new Event('input', { bubbles: true })); };
+    const start = { cls: f.classList.contains('bright'), value: b.value };
+    set(130);
+    const bright = { cls: f.classList.contains('bright'), variable: f.style.getPropertyValue('--bright'), saved: localStorage.getItem('t.brightness'), filter: getComputedStyle(document.getElementById('g')).filter };
+    set(100);
+    return { start, bright, normal: { cls: f.classList.contains('bright'), filter: getComputedStyle(document.getElementById('g')).filter } };
+  })()`);
+  if (got.start.cls || got.start.value !== '100' || !got.bright.cls || got.bright.variable !== '1.3' || got.bright.saved !== '130' || got.bright.filter !== 'brightness(1.3)' || got.normal.cls || got.normal.filter !== 'none') {
+    throw new Error(`got ${JSON.stringify(got)}`);
+  }
 };
 checks['a canvas shell with a picture that is not a function is refused'] = async () => {
   await fresh();
