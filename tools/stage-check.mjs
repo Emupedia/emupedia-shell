@@ -150,6 +150,36 @@ checks['the bar of a canvas stage lists only the sections the game has'] = async
   };
   if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`got ${JSON.stringify(got)}\n      expected ${JSON.stringify(want)}`);
 };
+checks['an import hands the game the path of each file in the ZIP file as well as its name, so that files in folders are told apart'] = async () => {
+  await fresh();
+  const got = await chrome.evaluate(`(async () => {
+    const { buildStage } = await import('/web/dom.js');
+    const { createCore } = await import('/web/core.js');
+    const { createBar } = await import('/web/bar.js');
+    const { makeZip } = await import('/web/zip.js');
+    buildStage(document.querySelector('main'), { canvas: document.getElementById('g'), label: 'Game', model: '', about: '' });
+    const core = createCore({ id: 't', canvas: document.getElementById('g') });
+    const calls = { importable: [], read: null, confirm: '' };
+    createBar(core, { data: {
+      available: () => true, files: async () => [], accept: '.zip',
+      importable: (name, path) => { calls.importable.push([name, path]); return /\\.sav$/.test(name); },
+      read: async (entries) => { calls.read = entries.map((e) => [e.name, e.path]); return { lines: ['• two saved games'], later: [], unusable: [], parts: {} }; },
+      apply: async () => {},
+    } });
+    window.confirm = (message) => { calls.confirm = message; return false; };       // (no: nothing is applied, nothing restarts)
+    const bytes = new Uint8Array([74, 83, 65, 86]);
+    const zip = makeZip([{ name: 'hc/valve/save/q.sav', bytes }, { name: 'dayone/valve/save/q.sav', bytes }, { name: 'readme.txt', bytes }]);
+    const input = document.getElementById('pick-import');
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([zip], 'export.zip'));
+    input.files = transfer.files;
+    input.dispatchEvent(new Event('change'));
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    return calls;
+  })()`);
+  const want = [['q.sav', 'hc/valve/save/q.sav'], ['q.sav', 'dayone/valve/save/q.sav']];
+  if (JSON.stringify(got.importable.slice(0, 2)) !== JSON.stringify(want) || JSON.stringify(got.read) !== JSON.stringify(want) || !got.confirm.includes('two saved games')) throw new Error(`got ${JSON.stringify(got)}`);
+};
 // the same bar with a game's own key provider (web/gamekeys.js): bindings in memory, the calls it gets recorded
 const BUILD_KEYS = `(async () => {
   const { buildStage } = await import('/web/dom.js');

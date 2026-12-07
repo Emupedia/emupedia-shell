@@ -704,7 +704,8 @@ async function exportData() {
 // settings of the page.  Asked about once, then kept, and the game restarts to read them.
 const importInput = sel('pick-import');
 if (data?.accept) importInput.accept = data.accept;
-const importable = (name) => name.toLowerCase() === SETTINGS_FILE || data.importable(name);
+// (name: the last part of the path in the ZIP file, which a game with flat files looks at; path: all of it, for a game that keeps its files in folders; readZip asks with the size between)
+const importable = (name, size, path = name) => name.toLowerCase() === SETTINGS_FILE || data.importable(name, path);
 async function readImport(picked) {
   const got = { settings: null, edition: '', unusable: [] };
   const entries = [], others = [];
@@ -712,14 +713,14 @@ async function readImport(picked) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (bytes.length > 3 && bytes[0] === 0x50 && bytes[1] === 0x4b) {                          // "PK": a ZIP file
       try { entries.push(...await readZip(bytes, importable)); } catch (e) { throw new Error(`${file.name}: ${e.message}`); }
-    } else if (importable(file.name)) entries.push({ name: file.name, bytes });
+    } else if (importable(file.name)) entries.push({ name: file.name, path: file.name, bytes });
     else got.unusable.push(file.name);
   }
-  for (const { name, bytes } of entries) {
+  for (const { name, path, bytes } of entries) {
     if (name.toLowerCase() === SETTINGS_FILE) {
       const read = readSettings(bytes);
       if (read) { got.settings = read.settings; got.edition = read.edition; } else got.unusable.push(name);
-    } else others.push({ name, bytes });
+    } else others.push({ name, path, bytes });
   }
   // { lines, later: what the question lists before and after the page's settings, parts: what apply() keeps, unusable: names it cannot use }
   const game = await data.read(others);
