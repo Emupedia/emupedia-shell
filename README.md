@@ -118,18 +118,55 @@ node tools/build-depixel.mjs --out=<folder>
 Needs the Emscripten SDK (`EMSDK`, default `C:\emsdk`). Put the `depixel.js` it writes next to `depixel-worker.js` in the site (`shell/depixel.js`).
 Without it the Depixelizing choices run on the page's own thread.
 
+## Games with their own canvas
+
+`createShell` is for a game with a 320x200 8-bit picture. A game that draws its own canvas and reads its own keyboard and mouse (an Emscripten and SDL2 game such as Half-Life 1)
+uses `createCanvasShell` from `canvas-shell.js` instead. It builds the same stage, game bar, settings panel and page around the game's canvas, and imports none of the picture,
+scaler, renderer, DOS input or touch code, so the page downloads none of it.
+
+```js
+import { createCanvasShell } from './shell/canvas-shell.js';
+
+const shell = createCanvasShell({ id: 'mygame', canvas, sdl: true, /* options below */ });
+shell.show();                           // the stage (the game's loader is the game's to hide); the game's canvas is in it
+shell.start();                          // the frame counter runs and the game's canvas has the keyboard
+// start the game's module: its picture, keyboard, mouse and pointer lock are the game's own
+shell.stop();                           // when it ends
+```
+
+| Option | What it is |
+|---|---|
+| `id`, `database`, `mount`, `stage`, `bar`, `forget` | As for `createShell`. `stage.model` and `bar.menu` add the game's own settings in the same way. |
+| `canvas` | The game's canvas (required). It is moved into the stage's frame, made focusable, and sized to fill it. |
+| `volumes` | The game's own volumes: `[{ id, label, help, dflt (0 to 100), get(), set(v) }]`. Each gets a slider in the Sound section under the master volume, set from `get()` when the shell is made, and `set(v)` is called as it moves (`volumes.js`). |
+| `fullscreenKeys` | The keys the browser is asked to give the game in fullscreen (Keyboard Lock): `['Escape']` unless the game says otherwise. A game played with Ctrl and a letter adds `KeyW`, `KeyT` and `KeyN`, the letters the browser keeps for tabs and windows. |
+| `sdl` | `true` for an Emscripten and SDL2 game: installs the SDL kit (below), and the shell's master volume and mute are set on the game's sound. Call it before the game starts. |
+
+The settings panel lists only what the game has. A game with its own canvas has no scaler, steering or keys of an INI file yet, so its first list is the game's own section (if
+`bar.menu.game` gives one), Sound, User Interface and About; Video, Controls and How to play appear when the model has something to put in them. The stage has no Capture mouse,
+Widescreen filler or Shape button: the game owns the pointer lock. Keys typed in the bar and its panel, and the release of the mouse button over them, are stopped on the stage
+before they bubble up to `window`, where an SDL game listens, so that they do not move the player.
+
+**The SDL kit** (`web/sdl/`, used by `sdl: true`, taken from the Half-Life 1 page) makes three things right that an Emscripten and SDL2 game gets wrong in a browser:
+- `audio.js`: the game's `ScriptProcessorNode` is made to ask the browser for buffers of 2048 frames and the game gets the two 1024-frame pieces it asked for, so a page that is busy for
+  up to twice as long no longer leaves holes in the sound; the game's output goes through a `GainNode`, which is what the master volume and mute set.
+- `pointer.js`: the game's pointer lock is asked for with `unadjustedMovement`. Chrome on Windows otherwise works the movement out from a cursor it keeps putting back in the middle of the
+  window, and a fast move of a mouse that reports often arrives as single events of hundreds of pixels, which turn the view suddenly.
+- `fullscreen.js`: a fullscreen request the game makes for its canvas alone is made for the frame, so that the bar stays.
+
 ## Limits
 
-- The picture is 320x200: the scalers' sizes are fixed to it (`SC_MAXW`, `SC_MAXH` in C; `PICTURE_W`, `PICTURE_H` in the shaders).
-- Keys and the key names are those of a PC (set 1 scancodes).
+- `createShell`: the picture is 320x200: the scalers' sizes are fixed to it (`SC_MAXW`, `SC_MAXH` in C; `PICTURE_W`, `PICTURE_H` in the shaders).
+- `createShell`: keys and the key names are those of a PC (set 1 scancodes).
+- `createCanvasShell`: no scalers, renderers, scanlines or screen effects yet, no touch controls, no Capture mouse button, and no remapping from the bar yet.
 
 ## Folders
 
 | Folder | Contents |
 |---|---|
-| `web/` | What the site serves: `shell.js` (entry), `dom.js` (the stage), `bar.js`, `video.js`, `input.js`, `touch.js`, `page.js`, the renderers and shaders, `style.css`, `keys/` (keyboard key drawings), `vendor/` (nipplejs, MIT). |
+| `web/` | What the site serves: `shell.js` (entry), `canvas-shell.js` (the entry for a game with its own canvas), `dom.js` (the stage), `bar.js`, `video.js`, `input.js`, `touch.js`, `page.js`, `native.js` (the frame counter and key isolation of a game with its own canvas), `volumes.js`, `sdl/` (the SDL kit), the renderers and shaders, `style.css`, `keys/` (keyboard key drawings), `vendor/` (nipplejs, MIT). |
 | `native/scalers/` | The C scalers; `NOTICE.md` has their authors and licences. |
-| `tools/` | The depixelizer's build, the checks of the scalers (and `pointer-test.mjs`, that of the pointer lock) and the generators of their tables. |
+| `tools/` | The depixelizer's build, the checks of the scalers (and `pointer-test.mjs`, that of the pointer lock) and the generators of their tables; the tests of the game's-own-canvas parts (`volumes-test.mjs`, `native-test.mjs`, `page-test.mjs`, `sdl-*-test.mjs`, each `node tools/<name>.mjs`); `stage-check.mjs`, which runs the stage, the bar and `createCanvasShell` in Chrome; `raptor-reference.mjs`, which shows that a change of the shell leaves Raptor's page as it is; `lib/chrome.mjs`, their Chrome and static server. |
 | `screenshots/` | The pictures of this README. |
 | `docs/` | `scaler-family.html`: the lineage and history of the scalers, and those EmuShell does not have. |
 
