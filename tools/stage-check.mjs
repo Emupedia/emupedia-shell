@@ -190,7 +190,7 @@ const BUILD_KEYS = `(async () => {
   window.__calls = [];
   window.__bindings = { w: '+forward', UPARROW: '+forward', SPACE: '+jump', e: '+use' };
   if (window.__withMouse) window.__bindings.MOUSE1 = '+use';
-  window.__ready = true;
+  window.__ready = !window.__notReady;
   const keys = {
     actions: [
       { id: '+forward', label: 'Move forward', group: 'Movement' }, { id: '+jump', label: 'Jump', group: 'Movement' },
@@ -215,7 +215,7 @@ const BUILD_KEYS = `(async () => {
     },
   };
   window.__keys = keys;
-  createBar(core, { keys, about: { label: 'About G', help: 'h' } });
+  createBar(core, { keys, about: { label: 'About G', help: 'h' }, ...(window.__howTo ? { menu: { howTo: { more: () => '' } } } : {}) });
 })()`;
 // opens the screen of the keys, and some helpers to press keys while it waits
 const KEYS_SCREEN = `${ROWS}
@@ -605,6 +605,14 @@ checks['a game with a key provider has How to play, with the keys as they are bo
     throw new Error(`got ${JSON.stringify(got.sections.map((s) => [s.title, simple(s.rows)]))}`);
   }
 };
+checks['How to play of a game that has not started says so, and says nothing of it once it has'] = async () => {
+  await fresh();
+  await chrome.evaluate('window.__howTo = true; window.__notReady = true;');
+  await chrome.evaluate(BUILD_KEYS);
+  const before = await chrome.evaluate(HOW_TO_PLAY);
+  const after = await chrome.evaluate(`(async () => { ${ROWS} await back(); window.__ready = true; await open('How to play'); return document.querySelector('#bar-panel .how').textContent; })()`);
+  if (!/has not started/.test(before.text) || /has not started/.test(after) || !/Move forward/.test(after)) throw new Error(`before ${before.text.slice(0, 200)}, after ${after.slice(0, 200)}`);
+};
 checks['the page section of How to play for a canvas game talks of the bar, fullscreen and leaving the page, and of no scaler'] = async () => {
   await fresh();
   await chrome.evaluate(BUILD_KEYS);
@@ -942,6 +950,29 @@ checks['the game is asked for a size once it is up, when the choice changes, and
   }
 };
 const PICK_SIZE = (value) => `(() => { const s = document.getElementById('picturesize'); s.value = '${value}'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`;
+// the value of the Video row of the settings list
+const VIDEO_VALUE = `(async () => {
+  ${ROWS}
+  document.querySelector('#b-settings').click();
+  await wait(500);
+  return rows().find((r) => r.label === 'Video').value;
+})()`;
+checks['the Video row of a canvas game shows its effect and its picture size, each when it is not the default'] = async () => {
+  const value = async (picture, prefs) => { await fresh(); await chrome.evaluate(MAKE_VIDEO_SHELL(picture, prefs)); return chrome.evaluate(VIDEO_VALUE); };
+  const got = [await value(true, {}), await value(true, { 't.effect': 'crt' }), await value(true, { 't.picturesize': '2' }), await value(true, { 't.effect': 'crt', 't.picturesize': '4' }), await value(false, { 't.effect': 'crt' })];
+  if (JSON.stringify(got) !== JSON.stringify(['', 'CRT', 'Half', 'CRT, Quarter', 'CRT'])) throw new Error(`got ${JSON.stringify(got)}`);
+};
+checks['with an effect showing the brightness is on the display and not on the game canvas, and with none it is on the game canvas'] = async () => {
+  const filters = `({ game: getComputedStyle(document.getElementById('g')).filter, display: document.querySelector('canvas.display') ? getComputedStyle(document.querySelector('canvas.display')).filter : null })`;
+  await fresh();
+  await chrome.evaluate(MAKE_VIDEO_SHELL(true, { 't.brightness': '150', 't.effect': 'grayscale' }));
+  await chrome.waitFor(`document.getElementById('frame').classList.contains('effect')`, 15000, 'the effect class');
+  const on = await chrome.evaluate(filters);
+  await fresh();
+  await chrome.evaluate(MAKE_VIDEO_SHELL(true, { 't.brightness': '150' }));
+  const off = await chrome.evaluate(filters);
+  if (on.game !== 'none' || on.display !== 'brightness(1.5)' || off.game !== 'brightness(1.5)') throw new Error(`with an effect ${JSON.stringify(on)}, with none ${JSON.stringify(off)}`);
+};
 checks['no size is asked while the frame has no box, and the box is asked for when it comes back'] = async () => {
   await fresh();
   await chrome.evaluate(MAKE_VIDEO_SHELL(true));
