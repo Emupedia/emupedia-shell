@@ -2,7 +2,9 @@
 // display.js over the game's canvas) and Brightness.  The settings panel builds a row for each control of the settings model it finds, so this makes the controls for the
 // model (canvasVideoModel) and the texts of the effects (EFFECT_CHOICES); the rows come from the bar's own Video section.
 //
-// This file does not import effect-shaders.js or display.js: a game that never chooses an effect loads none of the shader code.
+// This file does not import effect-shaders.js or display.js statically: a game that never chooses an effect loads none of the shader code.
+
+import { divisorOf, pictureSize } from './picture-size.js';
 
 const escape = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -81,4 +83,94 @@ ${groups}
 </label>
 <input id="brightness" type="range" min="50" max="200" step="5" value="100" data-default="100" aria-label="Brightness" title="${escape(BRIGHTNESS_TITLE)}">
 `;
+}
+
+/** What a saved or given brightness means: a number from 50 to 200, or 100 (the picture as the game draws it) for anything else. */
+export function brightnessOf(value) {
+  const number = Number(value);
+  return value !== null && value !== undefined && value !== '' && number >= 50 && number <= 200 ? number : 100;
+}
+
+/**
+ * Makes the three controls of the model act (the stage must have them: canvasVideoModel): the choices are kept in core.prefs (picturesize, effect, brightness) and are what
+ * they were when the page was left.
+ * picture: { size(width, height) } of the game, when it can take a size.  load(): the module of the display (display.js), asked for the first time an effect other than Off
+ * is chosen.  debounce: the quiet, in ms, after a change of the frame's box before the game is asked for a size again.
+ * Returns { apply(), display }.  The page calls apply() once the game is up: it is then asked for the size of the choice (not before: there is nothing to ask).  A game that
+ * is at Full and has never been asked is not asked at all, so a player who touches nothing costs the game nothing.  After that the game is asked again whenever the choice or
+ * the frame's box changes: the game takes the size of the window again on its own when the window changes (the engine does), so the shell says it once more.
+ */
+export function bindCanvasVideo(core, { picture = null, load = () => import('./display.js'), debounce = 100 } = {}) {
+  const { el, prefs } = core;
+
+  // ---- Screen effect
+  let display = null, effect = effectOf(prefs.get('effect', 'off')), wanted = 0;
+  const fail = (message) => {
+    effect = 'off';
+    if (el.effect) el.effect.value = 'off';
+    prefs.set('effect', 'off');
+    display?.hide();
+    core.toast(`Screen effect: ${message}`, 4000);
+  };
+  async function showEffect() {
+    const name = effect, turn = ++wanted;
+    if (name === 'off') { display?.hide(); return; }
+    if (!display) {
+      let module;
+      try { module = await load(); } catch (error) { return fail(error?.message || 'the effects could not be loaded'); }
+      if (turn !== wanted) return;                                          // (another choice came while the code loaded)
+      display = module.createDisplay({ frame: el.frame, source: el.canvas, onProblem: fail });
+    }
+    display.show(name);
+  }
+  if (el.effect) {
+    el.effect.value = effect;
+    el.effect.addEventListener('change', () => {
+      effect = effectOf(el.effect.value);
+      prefs.set('effect', effect);
+      showEffect();
+    });
+    if (effect !== 'off') showEffect();
+  }
+
+  // ---- Brightness
+  const shine = () => {
+    const percent = brightnessOf(el.brightness.value);
+    el.frame.classList.toggle('bright', percent !== 100);                  // (at 100 no filter at all: nothing for the browser to do)
+    el.frame.style.setProperty('--bright', String(percent / 100));
+  };
+  if (el.brightness) {
+    el.brightness.value = String(brightnessOf(prefs.get('brightness', '100')));
+    shine();
+    el.brightness.addEventListener('input', () => {
+      prefs.set('brightness', String(brightnessOf(el.brightness.value)));
+      shine();
+    });
+  }
+
+  // ---- Picture size
+  let up = false, asked = false, timer = 0;
+  function ask() {
+    if (!picture || !up || !el.picturesize) return;
+    const divisor = divisorOf(el.picturesize.value);
+    if (divisor === 1 && !asked) return;
+    const { width, height } = pictureSize({ width: el.frame.clientWidth, height: el.frame.clientHeight, dpr: devicePixelRatio, divisor });
+    asked = true;
+    picture.size(width, height);
+  }
+  if (picture && el.picturesize) {
+    el.picturesize.value = String(divisorOf(prefs.get('picturesize', '1')));
+    el.picturesize.addEventListener('change', () => {
+      prefs.set('picturesize', String(divisorOf(el.picturesize.value)));
+      ask();
+    });
+    if (typeof ResizeObserver === 'function') {
+      new ResizeObserver(() => { clearTimeout(timer); timer = setTimeout(ask, debounce); }).observe(el.frame);
+    }
+  }
+
+  return {
+    apply() { up = true; ask(); },
+    get display() { return display; },
+  };
 }

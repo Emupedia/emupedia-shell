@@ -2,7 +2,7 @@
 // HTML of the settings model, what a saved choice means) with plain data, no browser.   node tools/canvas-video-test.mjs
 import assert from 'node:assert/strict';
 import { EFFECT_NAMES } from '../web/effect-shaders.js';
-import { EFFECT_CHOICES, canvasVideoModel, effectOf } from '../web/canvas-video.js';
+import { EFFECT_CHOICES, brightnessOf, canvasVideoModel, effectOf } from '../web/canvas-video.js';
 
 const CELLS_SENTENCE = 'At Full size a cell of the picture is one screen pixel and this shows little; a smaller Picture size shows it.';
 const count = (text, part) => text.split(part).length - 1;
@@ -30,6 +30,12 @@ const tests = {
     assert.equal(effectOf('crt'), 'crt');
     assert.equal(effectOf('off'), 'off');
     for (const bad of ['bogus', null, undefined, '', 'CRT', 3]) assert.equal(effectOf(bad), 'off', String(bad));
+  },
+  'a saved brightness is a number from 50 to 200, anything else is 100': () => {
+    assert.equal(brightnessOf(50), 50);
+    assert.equal(brightnessOf('115'), 115);
+    assert.equal(brightnessOf(200), 200);
+    for (const bad of ['abc', '', 49, 201, null, undefined, NaN, '1e9']) assert.equal(brightnessOf(bad), 100, String(bad));
   },
   'the model has the three controls once each, the effect list with Off and the 19 in four groups, and a brightness that starts at 100': () => {
     const html = canvasVideoModel({ picture: true });

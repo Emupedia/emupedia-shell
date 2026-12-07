@@ -11,7 +11,7 @@
 // README.md describes the options.
 
 import { createBar } from './bar.js';
-import { canvasVideoModel } from './canvas-video.js';
+import { bindCanvasVideo, canvasVideoModel } from './canvas-video.js';
 import { createCore } from './core.js';
 import { buildStage } from './dom.js';
 import { checkKeysProvider } from './gamekeys.js';
@@ -53,6 +53,7 @@ export function createCanvasShell(options) {
   const store = createStore(options.database || `${id}-wasm`);
   buildStage(options.mount || document.querySelector('main'), stageOptions);
   const core = createCore({ id, canvas });
+  const canvasVideo = bindCanvasVideo(core, { picture: options.picture });     // before the bar: it reads the controls with what the player left in them
   const bar = createBar(core, barOptions);                      // first: the key it waits for in Redefine keyboard keys comes to it before anything else
   const video = createNativeVideo(core);
   // lockOnFullscreen: the game may start fullscreen itself (its own Video menu), and the keys are to be the game's then too
@@ -77,6 +78,8 @@ export function createCanvasShell(options) {
     showEnd: page.showEnd,
     storageProblem: page.storageProblem,
     get running() { return core.running; },
+    /** For a game with options.picture: the game is up, so it is asked for the size of the Picture size choice (the game's page calls this once its engine runs). */
+    picture: { apply: () => canvasVideo.apply() },
     /** The game's volumes have other values now (another game started): the sliders are set from options.volumes[].get() again. */
     refreshVolumes() { bound?.refresh(); },
     /** Shows the stage (the game's loader is the game's to hide). */
