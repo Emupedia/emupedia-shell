@@ -10,7 +10,8 @@ export function divisorOf(value) {
   return PICTURE_DIVISORS.includes(number) ? number : 1;
 }
 
-/** The size, in pixels, to ask the game to draw at: the frame's box in CSS pixels (width, height) times the device pixel ratio, divided by the divisor, rounded, at least
+/** The size, in pixels, to ask the game to draw at: the frame's box in CSS pixels (width, height) times the device pixel ratio (dpr, 1 unless a caller wants device pixels:
+ * canvas-video.js passes none, because a game that draws at device resolution multiplies by the ratio itself), divided by the divisor, rounded, at least
  * one pixel each way. */
 export function pictureSize({ width, height, dpr = 1, divisor = 1 }) {
   const size = (cssPixels) => Math.max(1, Math.round((cssPixels * dpr) / divisor));

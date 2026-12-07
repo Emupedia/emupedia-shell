@@ -4,7 +4,7 @@
 //
 // This file does not import effect-shaders.js or display.js statically: a game that never chooses an effect loads none of the shader code.
 
-import { divisorOf, pictureSize, watchPixelRatio } from './picture-size.js';
+import { divisorOf, pictureSize } from './picture-size.js';
 
 const escape = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -154,7 +154,10 @@ export function bindCanvasVideo(core, { picture = null, load = () => import('./d
     if (!picture || !up || !el.picturesize) return;
     const divisor = divisorOf(el.picturesize.value);
     if (divisor === 1 && !asked) return;
-    const { width, height } = pictureSize({ width: el.frame.clientWidth, height: el.frame.clientHeight, dpr: devicePixelRatio, divisor });
+    // in CSS pixels: the frame's box over the divisor, with no device pixel ratio in it. A game that draws at device resolution multiplies by the ratio itself (the Xash3D engine
+    // does: its canvas is the size of its window times the ratio, so its own Full is the box times the ratio, and a third of the box is a third of that), and one that does not has
+    // the browser stretch what it draws. (Sent as device pixels, Third drew 1.5 times too many pixels at a ratio of 1.5, and Full after Third 2.25 times: seen on the real engine.)
+    const { width, height } = pictureSize({ width: el.frame.clientWidth, height: el.frame.clientHeight, divisor });
     asked = true;
     picture.size(width, height);
   }
@@ -168,9 +171,7 @@ export function bindCanvasVideo(core, { picture = null, load = () => import('./d
       chunk();
       ask();
     });
-    const later = () => { clearTimeout(timer); timer = setTimeout(ask, debounce); };
-    if (typeof ResizeObserver === 'function') new ResizeObserver(later).observe(el.frame);
-    watchPixelRatio(later);                                                // (the same box on another screen is no resize: the game has to be told the new ratio too)
+    if (typeof ResizeObserver === 'function') new ResizeObserver(() => { clearTimeout(timer); timer = setTimeout(ask, debounce); }).observe(el.frame);
   }
 
   return {

@@ -140,7 +140,7 @@ shell.stop();                           // when it ends
 | `canvas` | The game's canvas (required). It is moved into the stage's frame, made focusable, and sized to fill it. |
 | `volumes` | The game's own volumes: `[{ id, label, help, dflt (0 to 100), get(), set(v) }]`. Each gets a slider in the Sound section under the master volume, set from `get()` when the shell is made, and `set(v)` is called as it moves (`volumes.js`). |
 | `keys` | A game that keeps its own key bindings (Half-Life 1's engine: a key does one command) gives a provider, and Controls gets Redefine keyboard keys and, with `mouse`, Redefine mouse buttons (shape below). |
-| `picture` | A game that can be told the size to draw its picture at, `{ size(width, height) }`, gets Picture size in the Video section (below). `size` is called with whole pixels. |
+| `picture` | A game that can be told the size to draw its picture at, `{ size(width, height) }`, gets Picture size in the Video section (below). `size` is called with whole numbers of CSS pixels: the frame's box over the divisor. A game that draws at device resolution multiplies by `devicePixelRatio` itself (Xash3D's `width` and `height` do), so its own Full is the box times the ratio. |
 | `fullscreenKeys` | The keys the browser is asked to give the game in fullscreen (Keyboard Lock): `['Escape']` unless the game says otherwise. A game played with Ctrl and a letter adds `KeyW`, `KeyT` and `KeyN`, the letters the browser keeps for tabs and windows. |
 | `sdl` | `true` for an Emscripten and SDL2 game: installs the SDL kit (below), and the shell's master volume and mute are set on the game's sound. Call it before the game starts. |
 
@@ -180,7 +180,7 @@ so the display asks for each of its frames from a timer, which puts its callback
 canvas stays in the layout with the keyboard focus and the pointer lock but is not painted (`opacity: 0`) while the display shows, and the display takes no pointer events. With no effect
 there is no display canvas and nothing is copied. The pixels of the game's canvas are the cells of an effect, so the effects that draw cells (the CRT, LCD and handheld ones) show
 little when the game draws at the size of the window: that is what `picture` is for. With it the player chooses Full, Half, Third or Quarter of the window; the shell calls
-`picture.size(width, height)` with the frame's box in device pixels over the divisor, and the page calls `shell.picture.apply()` once the game is up (Full asks nothing until another size
+`picture.size(width, height)` with the frame's box in CSS pixels over the divisor (no device pixel ratio in it: see the `picture` option), and the page calls `shell.picture.apply()` once the game is up (Full asks nothing until another size
 was chosen). A game that takes the size of the window again when the window changes (the Xash3D engine does) is told again 100 ms after the frame's box stops changing. The smaller picture
 is stretched with sharp pixels. The choices are kept as `<id>.effect`, `<id>.picturesize` and `<id>.brightness`. What an effect costs on a real graphics card is measured by the
 one-time script `wasm/bench-effects.mjs` of the Half-Life page.
