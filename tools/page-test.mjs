@@ -43,6 +43,28 @@ const tests = {
     await fixture({ fullscreenKeys: ['Escape', 'KeyW', 'KeyT', 'KeyN'] }).click();
     assert.deepEqual(locks, [['Escape', 'KeyW', 'KeyT', 'KeyN']]);
   },
+  'a game that asks for it has the keys locked when its frame goes fullscreen by other means (the engine\'s own Video menu)': async () => {
+    locks.length = 0;
+    documentListeners.fullscreenchange = [];
+    const { el } = fixture({ fullscreenKeys: ['Escape', 'KeyW'], lockOnFullscreen: true });
+    document.fullscreenElement = el.frame;
+    for (const fn of documentListeners.fullscreenchange) fn();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.deepEqual(locks, [['Escape', 'KeyW']]);
+  },
+  'the lock is for the frame\'s fullscreen only, and a page that does not ask for it locks nothing but by the button': async () => {
+    locks.length = 0;
+    documentListeners.fullscreenchange = [];
+    const { el } = fixture({ fullscreenKeys: ['Escape', 'KeyW'], lockOnFullscreen: true });
+    document.fullscreenElement = {};                                    // some other element
+    for (const fn of documentListeners.fullscreenchange) fn();
+    documentListeners.fullscreenchange = [];
+    const plain = fixture({ fullscreenKeys: ['Escape', 'KeyW'] });
+    document.fullscreenElement = plain.el.frame;
+    for (const fn of documentListeners.fullscreenchange) fn();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.deepEqual(locks, []);
+  },
   'leaving fullscreen gives the keys back': () => {
     unlocks = 0;
     documentListeners.fullscreenchange = [];            // (the pages of the tests before this one are still listening)

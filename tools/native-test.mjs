@@ -16,6 +16,9 @@ function element(insideBar = false, Kind = Element) {
 }
 const event = (target) => ({ target, stopped: 0, stopPropagation() { this.stopped++; } });
 
+// the game's canvas, which createNativeInput also listens on
+const gameCanvas = () => ({ ...listening(), focus() {}, ownerDocument: listening() });
+
 // an element of the stage with a record of its listeners
 function listening() {
   const listeners = {};
@@ -27,6 +30,21 @@ function listening() {
 }
 
 const tests = {
+  'a press on the game gives the keyboard to the game, whether or not the game cancels the mouse down': () => {
+    const stage = listening(), canvas = listening(), doc = listening();
+    let focused = 0;
+    canvas.focus = () => { focused++; };
+    canvas.ownerDocument = doc;
+    createNativeInput({ el: { stage, canvas } }, { onGesture() {}, target: listening() });
+    canvas.fire('pointerdown');
+    assert.equal(focused, 1);
+    doc.pointerLockElement = {};                                        // (another element has the lock)
+    doc.fire('pointerlockchange');
+    assert.equal(focused, 1);
+    doc.pointerLockElement = canvas;                                    // the game has locked the pointer: the keyboard is its too
+    doc.fire('pointerlockchange');
+    assert.equal(focused, 2);
+  },
   'a target in the bar, in its panel or in the minimal icon is the bar\'s': () => {
     assert.equal(inBar(event(element(true))), true);
     assert.equal(inBar(event(element(false))), false);
@@ -47,7 +65,7 @@ const tests = {
   },
   'the keys and the button release are kept on the stage, in the bubble phase': () => {
     const stage = listening(), win = listening();
-    createNativeInput({ el: { stage } }, { onGesture() {}, target: win });
+    createNativeInput({ el: { stage, canvas: gameCanvas() } }, { onGesture() {}, target: win });
     for (const type of ['keydown', 'keyup', 'keypress', 'mouseup']) {
       assert.equal(stage.listeners[type]?.length, 1, type);
       assert.ok(!stage.listeners[type][0].options, `${type} is in the bubble phase`);   // (the game listens in the bubble phase, on window: it must be stopped on its way there)
@@ -58,7 +76,7 @@ const tests = {
   },
   'a key or a click is a gesture, whoever it is for: it is first on window and in the capture phase': () => {
     const stage = listening(), win = listening(), gestures = [];
-    createNativeInput({ el: { stage } }, { onGesture: () => gestures.push('gesture'), target: win });
+    createNativeInput({ el: { stage, canvas: gameCanvas() } }, { onGesture: () => gestures.push('gesture'), target: win });
     assert.equal(win.listeners.keydown.length, 1);
     assert.equal(win.listeners.pointerdown.length, 1);
     assert.equal(win.listeners.keydown[0].options, true);
