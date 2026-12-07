@@ -166,6 +166,89 @@ checks['Export data works when the game answers with a promise'] = async () => {
   if (got.length !== 2 || got[0].type !== 'application/zip' || !(got[0].size > 100) || !/^t-save-data-\d{8}\.zip$/.test(got[1].download)) throw new Error(`got ${JSON.stringify(got)}`);
 };
 
+// the assembled shell for a game with its own canvas (canvas-shell.js)
+const MAKE_SHELL = (sdl) => `(async () => {
+  const { createCanvasShell } = await import('/web/canvas-shell.js');
+  const set = [];
+  window.__set = set;
+  window.__shell = createCanvasShell({
+    id: 't', canvas: document.getElementById('g'), stage: { label: 'Game' }, sdl: ${sdl},
+    volumes: [
+      { id: 'sfx', label: 'Sound effects', help: 'h', dflt: 70, get: () => 70, set: (v) => set.push(['sfx', v]) },
+      { id: 'music', label: 'Music', help: 'h', dflt: 100, get: () => 100, set: (v) => set.push(['music', v]) },
+    ],
+  });
+  window.__shell.show();
+  window.__shell.start();
+})()`;
+
+checks['createCanvasShell makes a stage that shows, runs and has the game\'s canvas focused'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_SHELL(false));
+  const got = await chrome.evaluate(`({ visible: !document.querySelector('#stage').hidden, inFrame: document.querySelector('#frame').contains(document.getElementById('g')), focused: document.activeElement === document.getElementById('g'), running: window.__shell.running })`);
+  if (JSON.stringify(got) !== JSON.stringify({ visible: true, inFrame: true, focused: true, running: true })) throw new Error(`got ${JSON.stringify(got)}`);
+};
+checks['the Sound section has the master volume and the game\'s volumes, and a moved slider reaches the game'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_SHELL(false));
+  const got = await chrome.evaluate(`(async () => {
+    ${ROWS}
+    document.querySelector('#b-settings').click();
+    await wait(500);
+    await open('Sound');
+    const labels = rows().filter((r) => !r.cls.includes('back')).map((r) => r.label);
+    const music = [...document.querySelectorAll('#bar-panel .prange')].find((r) => r.querySelector('.rl').textContent.trim() === 'Music').querySelector('input');
+    music.value = '40';
+    music.dispatchEvent(new Event('input', { bubbles: true }));
+    return { labels, set: window.__set };
+  })()`);
+  const want = { labels: ['Master', 'Sound effects', 'Music'], set: [['sfx', 70], ['music', 100], ['music', 40]].filter((x) => x[1] === 40) };
+  // (the sliders were set from the game when the shell was made, which does not call set: only the move does)
+  if (JSON.stringify(got.labels) !== JSON.stringify(want.labels) || JSON.stringify(got.set) !== JSON.stringify(want.set)) throw new Error(`got ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`);
+};
+checks['the bar\'s keys and button release do not bubble up to window, the game\'s do'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_SHELL(false));
+  const got = await chrome.evaluate(`(() => {
+    const seen = [];
+    // the game's SDL listens on window in the bubble phase, registered after the shell
+    for (const type of ['keydown', 'keyup', 'keypress', 'mouseup']) addEventListener(type, (e) => seen.push(type + ':' + (e.target.id || e.target.tagName)));
+    const key = (type, target) => target.dispatchEvent(new KeyboardEvent(type, { key: 'ArrowDown', code: 'ArrowDown', bubbles: true }));
+    const gear = document.querySelector('#b-settings'), canvas = document.getElementById('g');
+    key('keydown', gear); key('keyup', gear); key('keydown', canvas); key('keyup', canvas);
+    gear.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    canvas.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    return seen;
+  })()`);
+  const want = ['keydown:g', 'keyup:g', 'mouseup:g'];
+  if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`got ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`);
+};
+checks['the canvas shell loads none of the picture and input code'] = async () => {
+  await chrome.send('Network.enable');
+  const urls = [];
+  chrome.onEvent((e) => { if (e.method === 'Network.requestWillBeSent') urls.push(e.params.request.url); });
+  await fresh();
+  await chrome.evaluate(MAKE_SHELL(true));
+  const bad = urls.filter((u) => /\/(video|input|touch|gl-renderer|gpu-renderer|effect-shaders|depixel|hq|lq)[-.a-z0-9]*\.js|scaler-/.test(u));
+  if (bad.length) throw new Error(`loaded: ${bad.join(', ')}`);
+  if (!urls.some((u) => u.endsWith('/web/canvas-shell.js'))) throw new Error('the recording saw no request for canvas-shell.js');
+};
+checks['with the SDL kit the game\'s pointer lock is raw, its fullscreen is the frame\'s and the master volume has a gain to set'] = async () => {
+  await fresh();
+  const got = await chrome.evaluate(`(async () => {
+    const calls = [];
+    Element.prototype.requestPointerLock = function (...a) { calls.push(['lock', this.id || this.tagName, JSON.stringify(a[0])]); return Promise.resolve(); };
+    Element.prototype.requestFullscreen = function (...a) { calls.push(['fullscreen', this.id || this.tagName]); return Promise.resolve(); };
+    await ${MAKE_SHELL(true)};
+    const g = document.getElementById('g');
+    await g.requestPointerLock();
+    await g.requestFullscreen();
+    return { calls, audio: typeof window.__shell.kit.audio.setVolume, ctx: window.__shell.kit.audio.ctx };
+  })()`);
+  const want = { calls: [['lock', 'g', '{"unadjustedMovement":true}'], ['fullscreen', 'frame']], audio: 'function', ctx: null };
+  if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`got ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`);
+};
+
 let failed = 0;
 try {
   for (const [name, run] of Object.entries(checks)) {
