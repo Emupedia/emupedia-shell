@@ -175,7 +175,8 @@ screen says so. Esc leaves the wait, and Leave this key empty clears the row.
 canvas gets Effects (Off and the 19 effects of `effect-shaders.js`, in four groups) and Brightness (50 to 200 percent, 100 by default, a CSS filter on the canvas that shows, none at 100).
 With an effect chosen, `display.js` (imported then, with `effect-shaders.js`: a game whose player never chooses one downloads neither) puts a WebGL2 canvas over the game's, below the bar,
 and in each animation frame copies the game's canvas into a texture and draws the effect. The game's context needs no change, but the game must draw from a `requestAnimationFrame`
-loop that asked for its frame before the display did (an Emscripten main loop does), because a WebGL canvas that keeps no picture is empty once the browser has shown it. The game's
+loop (an Emscripten main loop does): a WebGL canvas that keeps no picture may not have it once the browser has shown it (Chrome leaves the previous one; another browser may clear it),
+so the display asks for each of its frames from a timer, which puts its callback after the game's in every frame, whichever loop began first. The game's
 canvas stays in the layout with the keyboard focus and the pointer lock but is not painted (`opacity: 0`) while the display shows, and the display takes no pointer events. With no effect
 there is no display canvas and nothing is copied. The pixels of the game's canvas are the cells of an effect, so the effects that draw cells (the CRT, LCD and handheld ones) show
 little when the game draws at the size of the window: that is what `picture` is for. With it the player chooses Full, Half, Third or Quarter of the window; the shell calls
