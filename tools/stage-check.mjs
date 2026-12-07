@@ -591,8 +591,8 @@ checks['the Effects row of a canvas game opens Off and the four groups of effect
   if (JSON.stringify({ value: got.value, choices: got.choices, crt: got.crt, image: got.image }) !== JSON.stringify(want) || /scaler|renderer|GPU/i.test(got.text)) throw new Error(`got ${JSON.stringify({ ...got, text: got.text.slice(0, 80) })}`);
 };
 // ---- the video controls act on the game (canvas-video.js, bindCanvasVideo) ----
-// what the shell should ask for with the frame's box as it is now: [width, height] of pictureSize for the divisor
-const EXPECT_ASK = (divisor) => `(() => { const f = document.getElementById('frame'); return [Math.max(1, Math.round(f.clientWidth * devicePixelRatio / ${divisor})), Math.max(1, Math.round(f.clientHeight * devicePixelRatio / ${divisor}))]; })()`;
+// what the shell should ask for with the frame's box as it is now: [width, height], the box in CSS pixels over the divisor (the engine multiplies by the device pixel ratio itself: its own Full is the box times the ratio)
+const EXPECT_ASK = (divisor) => `(() => { const f = document.getElementById('frame'); return [Math.max(1, Math.round(f.clientWidth / ${divisor})), Math.max(1, Math.round(f.clientHeight / ${divisor}))]; })()`;
 // chooses a list entry of the Video section through the panel: the row, then the choice (a group of effects: the row, the group, the choice)
 const CHOOSE = (...path) => `(async () => {
   ${ROWS}
@@ -656,7 +656,7 @@ checks['a saved picture size is asked for when the game is up, and not before'] 
   const after = await chrome.evaluate(`({ asked: window.__asked.slice(), want: ${EXPECT_ASK(4)}, select: document.getElementById('picturesize').value })`);
   if (before !== 0 || after.asked.length !== 1 || !ask(after.asked[0], after.want) || after.select !== '4') throw new Error(`before ${before}, after ${JSON.stringify(after)}`);
 };
-checks['at a device pixel ratio of 1.5 the game is asked for the frame in device pixels over the divisor'] = async () => {
+checks['at a device pixel ratio of 1.5 the game is asked in CSS pixels: the engine multiplies by the ratio itself, so Full and a third of it stay what they are'] = async () => {
   await fresh();
   try {
     await chrome.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1.5, mobile: false });
@@ -664,7 +664,7 @@ checks['at a device pixel ratio of 1.5 the game is asked for the frame in device
     await chrome.evaluate(MAKE_VIDEO_SHELL(true, { 't.picturesize': '3' }));
     await chrome.evaluate(`window.__shell.picture.apply()`);
     const got = await chrome.evaluate(`({ asked: window.__asked.slice(), want: ${EXPECT_ASK(3)}, dpr: devicePixelRatio, box: [document.getElementById('frame').clientWidth, document.getElementById('frame').clientHeight] })`);
-    if (got.dpr !== 1.5 || got.asked.length !== 1 || !ask(got.asked[0], got.want) || got.want[0] !== Math.round(got.box[0] * 1.5 / 3)) throw new Error(`got ${JSON.stringify(got)}`);
+    if (got.dpr !== 1.5 || got.asked.length !== 1 || !ask(got.asked[0], got.want) || got.want[0] !== Math.round(got.box[0] / 3)) throw new Error(`got ${JSON.stringify(got)}`);
   } finally {
     await chrome.send('Emulation.clearDeviceMetricsOverride');
   }
@@ -923,7 +923,7 @@ const CAPTURE_RATIO_QUERIES = `(() => {
   };
 })()`;
 const MOVE_TO_ANOTHER_SCREEN = `(() => { const asked = window.__ratio.splice(0); for (const { fn } of asked) fn(new Event('change')); return { listeners: asked.map((a) => a.query), again: window.__ratio.map((a) => a.query) }; })()`;
-checks['a change of the device pixel ratio with the same box (the window moved to another screen) resizes the display and asks the game again'] = async () => {
+checks['a change of the device pixel ratio with the same box (the window moved to another screen) resizes the display, and the game is not asked again: its size is in CSS pixels'] = async () => {
   await fresh();
   try {
     await chrome.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
@@ -938,7 +938,7 @@ checks['a change of the device pixel ratio with the same box (the window moved t
     const moved = await chrome.evaluate(MOVE_TO_ANOTHER_SCREEN);
     await sleep(500);
     const second = await chrome.evaluate(size);
-    // and the game is asked again, for the new ratio
+    // the game is told a size in CSS pixels, which the ratio does not change
     await fresh();
     await chrome.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
     await sleep(200);
@@ -949,11 +949,11 @@ checks['a change of the device pixel ratio with the same box (the window moved t
     await chrome.evaluate(`window.__shell.picture.apply()`);
     const asked1 = await chrome.evaluate(`window.__asked.slice()`);
     await chrome.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 2, mobile: false });
-    const moved2 = await chrome.evaluate(MOVE_TO_ANOTHER_SCREEN);
+    const moved2 = await chrome.evaluate(MOVE_TO_ANOTHER_SCREEN);      // (what listens for the ratio is told, and has nothing to ask the game: its size is in CSS pixels)
     await sleep(600);
     const asked2 = await chrome.evaluate(`({ asked: window.__asked.slice(), want: ${EXPECT_ASK(3)}, dpr: devicePixelRatio })`);
     if (first !== '800x450' || second !== '1600x900' || moved.listeners[0] !== '(resolution: 1dppx)' || moved.again[0] !== '(resolution: 2dppx)'
-      || asked1.length !== 1 || moved2.listeners.length < 1 || asked2.dpr !== 2 || asked2.asked.length !== 2 || !ask(asked2.asked[1], asked2.want) || asked2.asked[1][0] <= asked1[0][0]) {
+      || asked1.length !== 1 || asked2.dpr !== 2 || asked2.asked.length !== 1 || !ask(asked2.asked[0], asked2.want)) {
       throw new Error(`display ${first} then ${second} (${JSON.stringify(moved)}), asked ${JSON.stringify(asked1)} then ${JSON.stringify(asked2)} (${JSON.stringify(moved2)})`);
     }
   } finally {
