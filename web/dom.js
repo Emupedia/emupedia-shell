@@ -286,6 +286,26 @@ const MODEL = `<label class="pick" title="How the 320x200 picture is enlarged (n
 <button id="b-forget" class="btn danger" title="Delete everything this browser stores for the game">Forget data</button>
 `;
 
+// A game that draws its own canvas (buildStage's `canvas` option) gets the same stage and model without what is only for the 320x200 picture: its canvases, the
+// buttons of the bar that are about that picture (Capture mouse, Widescreen filler, Shape), and every model control but the few that are about the page.  They are
+// made from STAGE and MODEL by line, so that the text of the picture kind stays exactly as it is.
+const PICTURE_ONLY_STAGE = ['backdrop', 'screen', 'scanmask', 'b-capture', 'b-wide', 'b-aspect'];
+const CANVAS_MODEL = ['fpsshow', 'barpos', 'barcorner', 'pick-import', 'b-forget'];
+const STAGE_CANVAS = STAGE.split('\n').filter((line) => !PICTURE_ONLY_STAGE.some((id) => line.includes(`id="${id}"`))).join('\n')
+  .replace('<div id="frame" class="frame">', '<div id="frame" class="frame canvas-game">');
+// the controls of the model: a <label> spans several lines, every other control is one line
+function modelBlocks(text) {
+  const blocks = [];
+  let open = null;
+  for (const line of text.split('\n')) {
+    if (open) { open.push(line); if (line.startsWith('</label>')) { blocks.push(open.join('\n')); open = null; } }
+    else if (line.startsWith('<label')) open = [line];
+    else blocks.push(line);
+  }
+  return blocks;
+}
+const MODEL_CANVAS = `${modelBlocks(MODEL).filter((block) => CANVAS_MODEL.some((id) => block.includes(`id="${id}"`))).join('\n')}\n`;
+
 // About Emupedia (the game gives its own block, which comes first).
 const ABOUT_EMUPEDIA = `<section class="about-block" data-about="emupedia">
   <img class="about-logo" src="${asset('emupedia-logo.png')}" width="72" height="72" alt="Emupedia">
@@ -316,13 +336,15 @@ export function applyTexts(stage, texts = {}) {
  * label: what a screen reader calls the picture.  model: the game's own controls (HTML).  about: the game's About block (HTML, a
  * <section class="about-block" data-about="game">).  soundHint, storageHint: the toasts about sound waiting for a click and a browser that keeps
  * nothing.  texts: see applyTexts.
+ * canvas: the game's own canvas, for a game that draws its picture itself and reads its own keyboard and mouse (canvas-shell.js).  It takes the place of the 320x200
+ * picture in the frame, and the stage and the settings model are the smaller ones that fit it.
  */
-export function buildStage(mount, { label, model = '', about = '', soundHint, storageHint, texts } = {}) {
+export function buildStage(mount, { label, model = '', about = '', soundHint, storageHint, texts, canvas } = {}) {
   const section = document.createElement('section');
   section.id = 'stage';
   section.hidden = true;
-  section.innerHTML = `${STAGE}<div id="settings-model" hidden>
-${MODEL}${model}
+  section.innerHTML = `${canvas ? STAGE_CANVAS : STAGE}<div id="settings-model" hidden>
+${canvas ? MODEL_CANVAS : MODEL}${model}
 <div id="help-about">
 ${about}
 ${ABOUT_EMUPEDIA}</div>
@@ -330,7 +352,12 @@ ${ABOUT_EMUPEDIA}</div>
 <div id="help-storage">${storageHint || "This browser would not keep the game's files or saved games, so they are lost when the tab closes."}</div>
 </div>`;
   mount.appendChild(section);
-  if (label) section.querySelector('#screen').setAttribute('aria-label', label);
+  if (canvas) {
+    canvas.classList.add('game-canvas');
+    canvas.tabIndex = 0;                              // (the bar gives the keyboard back to it: core.el.canvas.focus())
+    if (label) canvas.setAttribute('aria-label', label);
+    section.querySelector('#frame').prepend(canvas);
+  } else if (label) section.querySelector('#screen').setAttribute('aria-label', label);
   applyTexts(section, texts);
   return section;
 }
