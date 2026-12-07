@@ -54,6 +54,19 @@ const tests = {
     assert.deepEqual(log, [['sfx', 40]]);
     assert.equal(typeof log[0][1], 'number');
   },
+  'refreshing reads the game again and does not add a second listener': () => {
+    const log = [], now = { sfx: 55 }, els = { 'vol-sfx': input(), 'vol-music': input() };
+    const list = volumes(log);
+    list[0].get = () => now.sfx;
+    const bound = bindVolumes(list, { getElementById: (id) => els[id] || null });
+    assert.equal(els['vol-sfx'].value, '55');
+    now.sfx = 20;                                           // the game changed it (another game, another entry)
+    bound.refresh();
+    assert.equal(els['vol-sfx'].value, '20');
+    els['vol-sfx'].value = '30';
+    els['vol-sfx'].fire('input');
+    assert.deepEqual(log, [['sfx', 30]]);                   // once
+  },
   'binding leaves out a slider that is not there': () => {
     const log = [], els = { 'vol-music': input() };
     assert.doesNotThrow(() => bindVolumes(volumes(log), { getElementById: (id) => els[id] || null }));

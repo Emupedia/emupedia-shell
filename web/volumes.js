@@ -3,7 +3,7 @@
 //
 //   const volumes = [{ id: 'music', label: 'Music', help: '...', dflt: 100, get: () => 0..100, set: (v) => ... }];
 //   const { model, sound } = volumeControls(volumes);     // model: HTML for options.stage.model, sound: for options.bar.menu.sound
-//   bindVolumes(volumes);                                 // once the page has the stage
+//   const bound = bindVolumes(volumes);                   // once the page has the stage; bound.refresh() reads the game's values again
 
 const escape = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -21,13 +21,20 @@ export function volumeControls(volumes) {
   };
 }
 
-/** Sets each slider to what the game has now (its default when the game has no number) and passes every move of it to the game. */
+/** Sets each slider to what the game has now (its default when the game has no number) and passes every move of it to the game.  Returns { refresh() }, which sets the
+ * sliders from the game again (the game's volumes are another's when another game, or another saved setting, starts) without adding listeners again. */
 export function bindVolumes(volumes, root = globalThis.document) {
+  const inputs = new Map();
+  const show = (v, input) => {
+    const now = v.get();
+    input.value = String(now === null || now === undefined || !Number.isFinite(Number(now)) ? v.dflt : Number(now));
+  };
   for (const v of volumes) {
     const input = root.getElementById(`vol-${v.id}`);
     if (!input) continue;
-    const now = v.get();
-    input.value = String(now === null || now === undefined || !Number.isFinite(Number(now)) ? v.dflt : Number(now));
+    show(v, input);
     input.addEventListener('input', () => v.set(Number(input.value)));
+    inputs.set(v, input);
   }
+  return { refresh() { for (const [v, input] of inputs) show(v, input); } };
 }
