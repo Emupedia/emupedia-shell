@@ -910,6 +910,56 @@ checks['every one of the 19 effects compiles in WebGL 2 and draws a frame'] = as
   const errors = await chrome.evaluate(`window.__errors`);
   if (names.length !== 19 || bad.length || errors.length) throw new Error(`${names.length} effects, trouble: ${JSON.stringify(bad)}, errors ${JSON.stringify(errors)}`);
 };
+// The browser says that the ratio changed (the window moved to another screen) through matchMedia(resolution) `change` events, which a Chrome driven over the protocol does
+// not fire when the ratio is emulated: the listeners that the page asks for are caught, and the event is sent to them by hand after the ratio has been changed.
+const CAPTURE_RATIO_QUERIES = `(() => {
+  window.__ratio = [];
+  const original = window.matchMedia.bind(window);
+  window.matchMedia = (query) => {
+    const list = original(query);
+    const add = list.addEventListener.bind(list);
+    list.addEventListener = (type, fn, ...rest) => { if (type === 'change' && /resolution/.test(query)) window.__ratio.push({ query, fn }); return add(type, fn, ...rest); };
+    return list;
+  };
+})()`;
+const MOVE_TO_ANOTHER_SCREEN = `(() => { const asked = window.__ratio.splice(0); for (const { fn } of asked) fn(new Event('change')); return { listeners: asked.map((a) => a.query), again: window.__ratio.map((a) => a.query) }; })()`;
+checks['a change of the device pixel ratio with the same box (the window moved to another screen) resizes the display and asks the game again'] = async () => {
+  await fresh();
+  try {
+    await chrome.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+    await sleep(200);
+    await chrome.evaluate(CAPTURE_RATIO_QUERIES);
+    await chrome.evaluate(SYNTH(640, 480));
+    await chrome.evaluate(`window.__display.show('grayscale')`);
+    await chrome.waitFor(`window.__display.copies >= 2`, 15000, 'two copies');
+    const size = `document.querySelector('#frame canvas.display').width + 'x' + document.querySelector('#frame canvas.display').height`;
+    const first = await chrome.evaluate(size);
+    await chrome.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 2, mobile: false });   // the same box, another ratio
+    const moved = await chrome.evaluate(MOVE_TO_ANOTHER_SCREEN);
+    await sleep(500);
+    const second = await chrome.evaluate(size);
+    // and the game is asked again, for the new ratio
+    await fresh();
+    await chrome.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+    await sleep(200);
+    await chrome.evaluate(CAPTURE_RATIO_QUERIES);
+    await chrome.evaluate(MAKE_VIDEO_SHELL(true, { 't.picturesize': '3' }));
+    await chrome.evaluate(`document.getElementById('frame').style.cssText = 'width: 800px; height: 450px; min-width: 0'`);      // (a box that does not follow the window: only the ratio changes)
+    await sleep(300);
+    await chrome.evaluate(`window.__shell.picture.apply()`);
+    const asked1 = await chrome.evaluate(`window.__asked.slice()`);
+    await chrome.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 2, mobile: false });
+    const moved2 = await chrome.evaluate(MOVE_TO_ANOTHER_SCREEN);
+    await sleep(600);
+    const asked2 = await chrome.evaluate(`({ asked: window.__asked.slice(), want: ${EXPECT_ASK(3)}, dpr: devicePixelRatio })`);
+    if (first !== '800x450' || second !== '1600x900' || moved.listeners[0] !== '(resolution: 1dppx)' || moved.again[0] !== '(resolution: 2dppx)'
+      || asked1.length !== 1 || moved2.listeners.length < 1 || asked2.dpr !== 2 || asked2.asked.length !== 2 || !ask(asked2.asked[1], asked2.want) || asked2.asked[1][0] <= asked1[0][0]) {
+      throw new Error(`display ${first} then ${second} (${JSON.stringify(moved)}), asked ${JSON.stringify(asked1)} then ${JSON.stringify(asked2)} (${JSON.stringify(moved2)})`);
+    }
+  } finally {
+    await chrome.send('Emulation.clearDeviceMetricsOverride');
+  }
+};
 checks['the display is the size of the frame in device pixels, and follows the frame'] = async () => {
   await fresh();
   try {

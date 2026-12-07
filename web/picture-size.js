@@ -16,3 +16,25 @@ export function pictureSize({ width, height, dpr = 1, divisor = 1 }) {
   const size = (cssPixels) => Math.max(1, Math.round((cssPixels * dpr) / divisor));
   return { width: size(width), height: size(height) };
 }
+
+/** Calls callback() whenever the device pixel ratio changes (the window moved to another screen, the page zoomed): the CSS size of the window may stay the same then, and a
+ * ResizeObserver says nothing. Returns a function that stops watching. matchMedia says it for one ratio at a time, so it is asked again for the new one after each change. */
+export function watchPixelRatio(callback, win = globalThis) {
+  if (typeof win.matchMedia !== 'function') return () => {};
+  let query = null, stopped = false;
+  const onChange = () => {
+    if (stopped) return;
+    arm();
+    callback();
+  };
+  function arm() {
+    query?.removeEventListener('change', onChange);
+    query = win.matchMedia(`(resolution: ${win.devicePixelRatio}dppx)`);
+    query.addEventListener('change', onChange);
+  }
+  arm();
+  return () => {
+    stopped = true;
+    query?.removeEventListener('change', onChange);
+  };
+}

@@ -76,8 +76,8 @@ function closure(entry) {
   }
   return [...seen].sort();
 }
-tests['choosing a first effect downloads display.js and effect-shaders.js, and no scaler code (the WGSL of the effects is another file, for the WebGPU renderer)'] = () => {
-  assert.deepEqual(closure('display.js'), ['display.js', 'effect-shaders.js']);
+tests['choosing a first effect downloads display.js, effect-shaders.js and picture-size.js, and no scaler code (the WGSL of the effects is another file, for the WebGPU renderer)'] = () => {
+  assert.deepEqual(closure('display.js'), ['display.js', 'effect-shaders.js', 'picture-size.js']);
   assert.ok(!closure('effect-shaders.js').some((f) => /scaler|lq-table|hqx-table/.test(f)));
 };
 

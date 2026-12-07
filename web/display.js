@@ -12,6 +12,7 @@
 // The cells of an effect are the pixels of the game's canvas (uLogical): the smaller the game draws (canvas-video.js, Picture size), the bigger they are on the screen.
 
 import { EFFECT_NAMES, glslEffect } from './effect-shaders.js';
+import { watchPixelRatio } from './picture-size.js';
 
 const VERTEX = '#version 300 es\nin vec2 aPos;\nvoid main() { gl_Position = vec4(aPos, 0.0, 1.0); }\n';
 
@@ -22,7 +23,7 @@ const VERTEX = '#version 300 es\nin vec2 aPos;\nvoid main() { gl_Position = vec4
  * Returns { show(name), hide(), copies (the frames copied so far), destroy() }.
  */
 export function createDisplay({ frame, source, onProblem = () => {}, keepBuffer = false }) {
-  let canvas = null, gl = null, observer = null;
+  let canvas = null, gl = null, observer = null, stopRatio = null;
   let effect = null, handle = 0, timer = 0, copies = 0, lost = false;
   let programs = new Map(), texture = null, texSize = [0, 0];
   let want = [1, 1];                                                         // the size of the display: the frame's box in device pixels
@@ -98,6 +99,7 @@ export function createDisplay({ frame, source, onProblem = () => {}, keepBuffer 
       observer = new ResizeObserver(measure);
       observer.observe(frame);
     }
+    stopRatio = watchPixelRatio(measure);                                  // (the same box on another screen is no resize)
     return true;
   }
 
@@ -167,9 +169,10 @@ export function createDisplay({ frame, source, onProblem = () => {}, keepBuffer 
     destroy() {
       hide();
       observer?.disconnect();
+      stopRatio?.();
       gl?.getExtension('WEBGL_lose_context')?.loseContext();
       canvas?.remove();
-      canvas = gl = observer = null;
+      canvas = gl = observer = stopRatio = null;
     },
   };
 }
