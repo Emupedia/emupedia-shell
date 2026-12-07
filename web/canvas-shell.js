@@ -50,7 +50,7 @@ export function createCanvasShell(options) {
   const video = createNativeVideo(core);
   const page = createPage(core, video, { forget: options.forget, fullscreenKeys: options.fullscreenKeys });
   const input = createNativeInput(core, { onGesture: () => page.sound.unlock() });
-  if (volumes) bindVolumes(options.volumes);
+  const bound = volumes ? bindVolumes(options.volumes) : null;
   const kit = options.sdl ? installSdlKit({ frame: core.el.frame }) : null;
   if (kit) page.sound.attach(kit.audio);
 
@@ -64,6 +64,8 @@ export function createCanvasShell(options) {
     showEnd: page.showEnd,
     storageProblem: page.storageProblem,
     get running() { return core.running; },
+    /** The game's volumes have other values now (another game started): the sliders are set from options.volumes[].get() again. */
+    refreshVolumes() { bound?.refresh(); },
     /** Shows the stage (the game's loader is the game's to hide). */
     show() { core.el.stage.hidden = false; },
     /** The game runs from now on: the frame counter, and the keyboard is the game's. */
