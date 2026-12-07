@@ -989,6 +989,35 @@ function howToHtml() {
   return `<div class="how">${onTouch ? touchSec : ''}${steerWithMouse ? mouseSec + keyboardSec : keyboardSec + mouseSec}${how.middle?.(kit) || ''}${onTouch ? '' : touchSec}${how.more?.(kit) || ''}${pageSec}</div>`;
 }
 
+// How to play of a game that keeps its own key bindings (its keys provider, gamekeys.js): the keys as they are bound now, a section for each group of its actions, drawn with the key
+// pictures where the game gives the code of a key and as text where not; then the mouse buttons that do something, what the game has to say (menu.howTo.more) and this page
+function howToGameKeysHtml() {
+  const bindings = gameKeys.read(), actions = gameKeys.actions;
+  const mouseButtons = gameKeys.mouse?.buttons ?? [], mouseKeys = new Set(mouseButtons.map((b) => b.key));
+  const cap = (key) => {
+    const code = gameKeys.code?.(key) || '';
+    return code ? capCode(code, gameKeys.label(key)) : capText(gameKeys.label(key));
+  };
+  const keysOf = keysByAction(bindings, actions, gameKeys.label);
+  const sections = groupActions(actions).map(({ group, actions: inGroup }) => {
+    const rows = inGroup
+      .map((action) => ({ action, keys: (keysOf.get(action.id) || []).filter((key) => !mouseKeys.has(key)) }))
+      .filter(({ keys }) => keys.length)
+      .map(({ action, keys }) => keyRow(keys.map(cap).join(''), esc(action.label)));
+    return rows.length ? `<section class="how-sec"><h3>${esc(group)}</h3><ul class="how-keys">${rows.join('')}</ul></section>` : '';
+  }).join('');
+  const labelOf = new Map(actions.map((a) => [a.id, a.label]));
+  const buttons = mouseButtons.filter((b) => labelOf.has(bindings[b.key]));
+  const mouseSec = buttons.length
+    ? `<section class="how-sec"><h3>Mouse</h3><ul class="how-list">${buttons.map((b) => `<li><b>${esc(b.label)}</b><span class="what">${esc(labelOf.get(bindings[b.key]))}</span></li>`).join('')}</ul></section>` : '';
+  const kit = { capCode, capText, row: keyRow };
+  const barLine = barMini ? 'The Emupedia icon in its corner opens the game bar.' : pinned ? `The game bar stays along the ${barPos} edge of the picture.` : `The game bar comes when the pointer is near the ${barPos} edge of the picture.`;
+  const leaveLine = core.askLeave ? ' Closing or reloading the page (Ctrl+W, F5, the cross of the tab) asks first; in fullscreen Ctrl+W does nothing.' : '';
+  const pageSec = `<section class="how-sec"><h3>This page</h3><ul class="how-keys compact">${keyRow(capCode('F11', 'F11'), 'Fullscreen (or the button of the game bar)')}</ul>`
+    + `<p class="how-note">${barLine} Keys and buttons are changed under Controls in the settings.${leaveLine}</p></section>`;
+  return `<div class="how">${sections}${mouseSec}${menu.howTo?.more?.(kit) || ''}${pageSec}</div>`;
+}
+
 // the text of one block of #help-about (data-about: game or emupedia: the logo, the name and the description); the game may change its own first
 const aboutHtml = (block) => {
   const copy = $(`#help-about [data-about="${block}"]`).cloneNode(true);
@@ -1007,7 +1036,7 @@ function describe() {
     if (view.bind === 'effects') return describeEffects(d);
     if (view.bind === 'about') return describeAbout(d);
     if (view.bind === 'aboutblock') { d.push({ kind: 'text', html: aboutHtml(view.block) }); return d; }
-    if (view.bind === 'howto') { d.push({ kind: 'text', html: howToHtml() }); return d; }
+    if (view.bind === 'howto') { d.push({ kind: 'text', html: gameKeys && !KEY_ACTIONS.length && !MOUSE_BUTTONS.length ? howToGameKeysHtml() : howToHtml() }); return d; }
     if (view.bind === 'controls') return describeControls(d);
     if (view.bind === 'interface') return describeInterface(d);
     if (view.bind === 'sound') return describeSound(d);
@@ -1079,7 +1108,7 @@ function describe() {
   }
   menu.top?.(d, ui);
   d.push({ kind: 'sep' });
-  if (KEY_ACTIONS.length || MOUSE_BUTTONS.length || menu.howTo) d.push({ kind: 'go', label: 'How to play', help: T.howto, act: () => { view = { label: 'How to play', bind: 'howto' }; render(true); } });
+  if (KEY_ACTIONS.length || MOUSE_BUTTONS.length || menu.howTo || gameKeysOn()) d.push({ kind: 'go', label: 'How to play', help: T.howto, act: () => { view = { label: 'How to play', bind: 'howto' }; render(true); } });
   d.push({ kind: 'go', label: 'About', help: T.about, act: () => { view = { label: 'About', bind: 'about' }; render(true); } });
   return d;
 }
