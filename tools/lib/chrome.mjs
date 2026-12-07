@@ -1,0 +1,111 @@
+// What the browser checks of tools/ share: a Chrome of its own over the DevTools protocol, and a small static server.  Node 22 or later (the global WebSocket).
+//
+//   const site = await serveFolder('docs');                          // { url, port, close() }
+//   const chrome = await launchChrome({ port: 9333 });              // { send, evaluate, navigate, logs, close }
+//   await chrome.navigate(site.url);
+//
+// The Chrome has a profile of its own, no sound, the autoplay rules off, and a pointer lock that does nothing (a check must never take the mouse of the person
+// running it).  CHROME in the environment names another executable.
+
+import { spawn, execSync } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+
+const CHROME = process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const TYPES = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm',
+  '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.zip': 'application/zip', '.txt': 'text/plain', '.sf2': 'application/octet-stream',
+};
+
+/** Serves `folder` on 127.0.0.1 (port 0: any free one) and answers 404 for anything outside it. */
+export function serveFolder(folder, port = 0) {
+  const root = path.resolve(folder);
+  const server = http.createServer((request, response) => {
+    let url;
+    try { url = decodeURIComponent(request.url.split('?')[0]); } catch { response.writeHead(400); return response.end('bad request'); }
+    if (url.includes('\\') || url.split('/').includes('..')) { response.writeHead(404); return response.end('not found'); }
+    let file = path.join(root, url);
+    if (url.endsWith('/')) file = path.join(file, 'index.html');
+    if (!file.startsWith(root + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { response.writeHead(404); return response.end('not found'); }
+    response.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Content-Length': fs.statSync(file).size, 'Cache-Control': 'no-store' });
+    fs.createReadStream(file).pipe(response);
+  });
+  return new Promise((resolve) => server.listen(port, '127.0.0.1', () => {
+    const { port: bound } = server.address();
+    resolve({ url: `http://127.0.0.1:${bound}/`, port: bound, close: () => new Promise((done) => { server.closeAllConnections(); server.close(done); }) });
+  }));
+}
+
+/** Starts Chrome and connects to its page.  headless: 'new', 'old' or false for a window.  args are more Chrome switches. */
+export async function launchChrome({ port = 9333, profile, headless = 'new', args = [] } = {}) {
+  const dir = profile || fs.mkdtempSync(path.join(os.tmpdir(), 'shell-chrome-'));
+  const process_ = spawn(CHROME, [
+    ...(headless ? [`--headless=${headless}`] : []), `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, '--mute-audio',
+    '--autoplay-policy=no-user-gesture-required', '--no-first-run', '--no-default-browser-check', '--disable-background-timer-throttling',
+    '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--window-size=1280,800', ...args, 'about:blank',
+  ], { stdio: ['ignore', 'ignore', 'pipe'] });
+  let stderr = '';
+  process_.stderr.on('data', (chunk) => { stderr += chunk; });
+
+  let target = null;
+  for (let i = 0; i < 100 && !target; i++) {
+    try { target = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.type === 'page'); } catch { /* not up yet */ }
+    if (!target) await sleep(200);
+  }
+  if (!target) { process_.kill(); throw new Error(`Chrome did not start: ${stderr.slice(0, 500)}`); }
+
+  const socket = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((resolve) => socket.addEventListener('open', resolve, { once: true }));
+  let counter = 0;
+  const waiting = new Map(), logs = [], listeners = [];
+  socket.addEventListener('message', (message) => {
+    const data = JSON.parse(message.data);
+    if (data.id && waiting.has(data.id)) {
+      const { ok, bad } = waiting.get(data.id);
+      waiting.delete(data.id);
+      if (data.error) bad(new Error(data.error.message)); else ok(data.result);
+      return;
+    }
+    if (data.method === 'Runtime.consoleAPICalled') logs.push(`${data.params.type}: ${data.params.args.map((a) => a.value ?? a.description ?? '').join(' ')}`);
+    if (data.method === 'Runtime.exceptionThrown') logs.push(`exception: ${data.params.exceptionDetails.text} ${data.params.exceptionDetails.exception?.description ?? ''}`);
+    for (const listener of listeners) listener(data);
+  });
+  const send = (method, params = {}) => new Promise((ok, bad) => { const id = ++counter; waiting.set(id, { ok, bad }); socket.send(JSON.stringify({ id, method, params })); });
+
+  await send('Page.enable');
+  await send('Runtime.enable');
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: 'Element.prototype.requestPointerLock = function () { return Promise.resolve(); };' });
+
+  return {
+    send, logs,
+    /** Calls fn with every protocol event (a request, a console message ...). */
+    onEvent: (fn) => listeners.push(fn),
+    /** The value of an expression in the page; a promise is awaited; an exception in the page throws here. */
+    async evaluate(expression, { userGesture = false } = {}) {
+      const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture });
+      if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
+      return result.result.value;
+    },
+    async navigate(url) { await send('Page.navigate', { url }); },
+    /** Polls an expression until it is truthy; throws after timeoutMs. */
+    async waitFor(expression, timeoutMs = 30000, what = expression) {
+      const end = Date.now() + timeoutMs;
+      for (;;) {
+        let value = false;
+        try { value = await this.evaluate(expression); } catch { /* the page is not ready for it yet */ }
+        if (value) return value;
+        if (Date.now() > end) throw new Error(`timed out waiting for ${what}`);
+        await sleep(200);
+      }
+    },
+    async close() {
+      try { socket.close(); } catch { /* gone */ }
+      try { execSync(`taskkill /PID ${process_.pid} /T /F`, { stdio: 'ignore' }); } catch { try { process_.kill(); } catch { /* gone */ } }
+      if (!profile) { await sleep(300); try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* Chrome still holds a file: the temporary folder stays */ } }
+    },
+  };
+}
