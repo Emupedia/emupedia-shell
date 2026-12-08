@@ -51,6 +51,85 @@ Plain ES modules: nothing to build or bundle for the page.
   volumes, Redefine keyboard keys, Brightness and the screen effects, export and import of saved data, with none of the 320x200 picture code. See
   [Games with their own canvas](#games-with-their-own-canvas).
 
+## One interface, two entry points
+
+Every game that uses EmuShell gets the same page around it: the game bar, the settings panel (Game, Video, Sound, Controls, User Interface, How to play, About), the remapping of keys and
+mouse buttons, Export data and Import data, the same words, icons and key pictures. The aim is one interface for every game: a row that means the same in two games has one label, one icon and one
+help text, and a game shows only the rows it can honour. What a game gives the shell differs, so there are two entry points:
+
+| | `createShell` (`shell.js`) | `createCanvasShell` (`canvas-shell.js`) |
+|---|---|---|
+| For | A game with a 320x200 8-bit picture and DOS input: Raptor | A game that draws its own canvas and reads its own keyboard and mouse: Half-Life 1 (Xash3D, Emscripten, SDL2) |
+| What the game gives the shell | Its WebAssembly module: the picture (`_wasm_get_fb`, `_wasm_get_pal`) and where to send keys and the pointer (`_wasm_key_event`, `_wasm_pointer_event`) | Its canvas, which is moved into the stage, and as options what it can do: sizes, volumes, key bindings |
+| Who draws the picture | The shell (`video.js`): the scalers, the renderers, scanlines, effects, shapes, the sub-pixel scroll | The game. The shell asks it for a size (Scale), puts an effect over its canvas (`display.js`), gives it a shape (`aspect.js`) and a brightness |
+| Who reads the input | The shell: `input.js` (set 1 scancodes, the pointer lock, Steer with) and `touch.js` | The game. The shell keeps the bar's own keys from it (`native.js`), keeps the Capture mouse of the bar if it is asked to (`capture.js`) and asks the browser for the keys in fullscreen |
+| Remapping | The game's INI file (`bar.ini`, `bar.remap`) | A keys provider that the game answers live (`keys`) |
+| Sound | `shell.sound.attach(audio)` | The SDL kit (`sdl: true`), and the game's own volumes as a list (`volumes`) |
+| Code the page downloads | 33 modules, about 850 KB of source | 24 modules, about 280 KB of source; the effects load only when one is chosen |
+
+They are separate in what the game side is, and one in what the player sees. Neither calls the other, and neither imports the other's picture or input code: a page that uses one downloads none of the
+other's scalers, renderers or SDL kit (the size of the code is the reason there are two entry points and not one with a switch). Both build the same stage, core, bar and page:
+
+```
+ the game's page
+    | createShell(options)                           | createCanvasShell(options)
+    v                                                v
+ +----------------------------------------------------------------------------------------------------+
+ | shared: core.js (the elements of the stage, the choices kept as <id>.name), store.js, prefs.js,    |
+ |   dom.js (the stage and the settings model), bar.js (the game bar and the settings panel),         |
+ |   page.js (fullscreen, volume and mute, Ask before closing, the end message), pointer.js,          |
+ |   zip.js (Export and Import), gamekeys.js, cap-files.js and keys/ (How to play), ini.js, keymap.js |
+ +----------------------------------------------------------------------------------------------------+
+    |                                                |
+    v                                                v
+  the game side of a 320x200 game:                   the game side of a game with its own canvas:
+    video.js (and the renderers, scalers,              native.js (the frame counter, the bar's keys
+    effects), input.js, touch.js                         kept from the game), canvas-video.js, display.js,
+                                                       capture.js, volumes.js, sdl/
+```
+
+**How the panel knows what a game can do.** `dom.js` holds the settings model: real controls, hidden, with fixed ids (`#scaling`, `#scale`, `#shape`, `#renderer`, `#effect`, `#brightness`, `#gamma`,
+`#picturesize`, `#control`, `#touchmode`, `#fpsshow` and the rest). `bar.js` builds the panel from them and never asks which entry point made them: a row is built for each control it finds, and a
+section is listed when it has a row. The stage of `createShell` has the whole model; the stage of `createCanvasShell` has a smaller one (`buildStage` with `canvas`: no 320x200 canvas, no scaler,
+no steering, no touch) and the controls for what the game gave (`canvasVideoModel` for `picture`, `aspect` and `light`, `volumeControls` for `volumes`). What makes a control work is the entry point's own
+(`video.js` and `input.js` on one side; `canvas-video.js`, `capture.js`, `volumes.js` and `native.js` on the other). The label of a row decides its icon (`ICON_OF` in `bar.js`), and its help text comes with the control or from `TEXTS`
+there, so the same row is the same to the player in every game.
+
+The same row in both kinds of game:
+
+| Row | `createShell` | `createCanvasShell` |
+|---|---|---|
+| Renderer | A choice of the 2D canvas, WebGL, WebGL 2 and WebGPU | The name of what the game draws with, read only (`picture.renderer`) |
+| Frame rate | Original, Smooth 60, Smooth 120, or the rate of the screen | The game's own choices, the rate of the screen last (`picture.frameRate`) |
+| Aspect ratio | 4:3, 16:10 (square pixels), Stretch to fill | 4:3, 16:10, 16:9, 21:9, Stretch to fill (`aspect`) |
+| Scale | The multiple of 320x200 that the scaler makes, 2x to 8x | The fraction of the window the game draws at, 1x, 0.5x, 0.33x, 0.25x, each with the resolution it gives (`picture`) |
+| Scaler, Scanlines, Sub-pixel scroll | Yes | No: the game draws at the size of the window |
+| Effects | Scanlines, and the screen effects over the scaler | The screen effects over the game's canvas |
+| Brightness, Gamma | Brightness, a filter on the picture | Brightness, a filter on what shows, or the game's own Brightness and Gamma (`picture.light`) |
+| Master volume | The bar's | The bar's, set on the game's sound by the SDL kit |
+| The game's own volumes | Rows that the game builds in `bar.menu.sound` | A list (`volumes`): a slider for each, which can follow the game's own screen (`volumesWatch`) |
+| Steer with, Touch controls | Yes | No |
+| Redefine keyboard keys, Redefine mouse buttons | On the INI file, which they write | On the game's provider, at once |
+| Capture mouse, Capture mouse on click | `input.js` locks the pointer | With `capture`: the game locks it, the shell keeps the button and the setting |
+| FPS counter | The frames the page produced | The pictures the game drew |
+| Widescreen filler | Yes | With `aspect` |
+| How to play | The keys as they are in the INI file, on key pictures, and the game's own sections | The keys as they are bound in the provider, on the same key pictures, laid out in the same way |
+| Saved Data, Forget data, Ask before closing, UI Scale, Bar position, Minimal bar, About | The same | The same |
+
+A page with several games under one `id` (Half-Life's four menu entries) uses one shell, and tells it with `refreshVolumes()` that another game has started.
+
+**Not one yet.** What stands between the two today, so that a change to the interface can be made once:
+- The game side of the API: a module with exports, or a canvas with options. A game that is neither (a paletted picture of another size, or a picture with its own canvas that the shell should still scale) fits neither as it is.
+- Two routes of remapping in `bar.js`: the INI file and the provider. The INI file could be wrapped as a provider.
+- Raptor's volume sliders are controls of its own `stage.model` with rows that it builds in `bar.menu.sound`; the `volumes` list would give it the same rows.
+- Two stages made from one template: `buildStage` with `canvas` takes the lines of the picture's stage and model that a canvas game has no use for, by their ids (`dom.js`).
+- Brightness and the starting values of rows that are alike (Raptor 115% and a filter; a canvas game 100%, or its own).
+
+**Adding a game.** A game of a kind that exists changes nothing in the shell: it gives the options of that kind and its own rows (`bar.menu`, `stage.model`). A game of a new kind gets an entry point of its own that
+assembles the shared parts, as `createCanvasShell` does, not a copy of the shell and not a row in `bar.js` that is about one game. A row that means what another row means takes its label, so that it has
+its icon and help text; a new row goes in `bar.js` with an icon and a help text, built only when its control is in the model. `tools/raptor-reference.mjs` shows that Raptor's page has not changed and
+`tools/stage-check.mjs` runs the rows of a game with its own canvas, each in Chrome.
+
 ## Using it
 
 ```sh
