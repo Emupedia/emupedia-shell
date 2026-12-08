@@ -838,6 +838,167 @@ checks['Export data with nothing to export says so and downloads nothing, and wi
   const some = await exportData('[{ name: "a/b.txt", bytes: new Uint8Array([1, 2, 3]) }]');
   if (!/nothing to export/i.test(none.toast) || !none.shown || none.downloads !== 0 || some.downloads !== 1) throw new Error(`none ${JSON.stringify(none)}, some ${JSON.stringify(some)}`);
 };
+// ---- a canvas game with an Aspect ratio, a Renderer, a Frame rate and its own Brightness and Gamma (canvas-video.js, aspect.js): the rows, the shape of the picture, the filler
+const MAKE_ASPECT_SHELL = (prefs = {}) => `(async () => {
+  localStorage.clear();
+  for (const [key, value] of Object.entries(${JSON.stringify(prefs)})) localStorage.setItem(key, value);
+  const { createCanvasShell } = await import('/web/canvas-shell.js');
+  window.__asked = [];
+  window.__rate = [];
+  window.__light = [];
+  window.__lightNow = {};
+  window.__shell = createCanvasShell({
+    id: 't', canvas: document.getElementById('g'), stage: { label: 'Game' }, sdl: false, aspect: true,
+    picture: {
+      size: (width, height) => window.__asked.push([width, height]),
+      renderer: 'WebGL 2',
+      frameRate: { choices: [{ value: '0', label: 'Display rate', help: 'As fast as your screen.' }, { value: '60', label: '60 fps', help: 'Sixty a second at most.' }, { value: '30', label: '30 fps', help: 'Thirty.' }], dflt: '0', set: (value) => window.__rate.push(value) },
+      light: {
+        brightness: { dflt: 0, get: () => window.__lightNow.brightness ?? null, set: (value) => window.__light.push(['brightness', value]) },
+        gamma: { dflt: 58, get: () => window.__lightNow.gamma ?? null, set: (value) => window.__light.push(['gamma', value]) },
+      },
+    },
+  });
+  window.__shell.show();
+  window.__shell.start();
+  window.__shell.picture.apply();
+})()`;
+// the frame, the canvas and the filler as they are now, in CSS pixels
+const ASPECT_STATE = `(() => {
+  const frame = document.getElementById('frame'), canvas = document.getElementById('g'), filler = frame.querySelector('video.filler');
+  return { frame: [frame.clientWidth, frame.clientHeight], canvas: [Math.round(canvas.getBoundingClientRect().width), Math.round(canvas.getBoundingClientRect().height)], boxed: frame.classList.contains('boxed'),
+    wide: frame.classList.contains('wide'), filler: !!filler, asked: window.__asked.at(-1) ?? null, label: document.getElementById('b-aspect').getAttribute('aria-label'),
+    pressed: document.getElementById('b-wide').getAttribute('aria-pressed'), shape: document.getElementById('shape').value, saved: localStorage.getItem('t.aspect') };
+})()`;
+const CHOOSE_ASPECT = (value) => `(async () => { const s = document.getElementById('shape'); s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('change', { bubbles: true })); await new Promise((r) => setTimeout(r, 400)); })()`;
+
+checks['a canvas game with an Aspect ratio, a Renderer, a Frame rate and its own Brightness and Gamma has them in the Video section in Raptor\'s order, and the Renderer shows its name and cannot be opened'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_ASPECT_SHELL());
+  const got = await chrome.evaluate(`(async () => {
+    ${ROWS}
+    document.querySelector('#b-settings').click();
+    await wait(500);
+    await open('Video');
+    const list = [...document.querySelectorAll('#bar-panel .prow, #bar-panel .prange')].filter((e) => !e.classList.contains('back'));
+    return list.map((e) => ({ label: (e.querySelector('.rl') || e).textContent.trim(), value: e.querySelector('.rv')?.textContent.trim() ?? '', disabled: e.getAttribute('aria-disabled') === 'true' }));
+  })()`);
+  const labels = got.map((r) => r.label);
+  const renderer = got.find((r) => r.label === 'Renderer'), rate = got.find((r) => r.label === 'Frame rate'), shape = got.find((r) => r.label === 'Aspect ratio');
+  if (JSON.stringify(labels) !== JSON.stringify(['Renderer', 'Frame rate', 'Aspect ratio', 'Picture size', 'Effects', 'Brightness', 'Gamma'])
+    || renderer.value !== 'WebGL 2' || !renderer.disabled || rate.value !== 'Display rate' || shape.value !== 'Stretch to fill') {
+    throw new Error(`got ${JSON.stringify(got)}`);
+  }
+};
+checks['the Interface list of a canvas game with an Aspect ratio has Widescreen filler, and one without has none'] = async () => {
+  const interfaceRows = () => chrome.evaluate(`(async () => { ${ROWS} document.querySelector('#b-settings').click(); await wait(500); await open('User Interface'); return rows().filter((r) => !r.cls.includes('back') && !r.cls.includes('sep')).map((r) => r.label); })()`);
+  await fresh();
+  await chrome.evaluate(MAKE_ASPECT_SHELL());
+  const withAspect = await interfaceRows();
+  await fresh();
+  await chrome.evaluate(MAKE_VIDEO_SHELL(true));
+  const without = await interfaceRows();
+  if (!withAspect.includes('Widescreen filler') || without.includes('Widescreen filler')) throw new Error(`with ${JSON.stringify(withAspect)}, without ${JSON.stringify(without)}`);
+};
+checks['the bar of a canvas game with an Aspect ratio has the Aspect ratio and Widescreen filler buttons, and one without has neither'] = async () => {
+  const buttons = () => chrome.evaluate(`['b-aspect', 'b-wide', 'b-capture'].map((id) => !!document.getElementById(id))`);
+  await fresh();
+  await chrome.evaluate(MAKE_ASPECT_SHELL());
+  const withAspect = await buttons();
+  await fresh();
+  await chrome.evaluate(MAKE_VIDEO_SHELL(true));
+  const without = await buttons();
+  if (JSON.stringify(withAspect) !== '[true,true,false]' || JSON.stringify(without) !== '[false,false,false]') throw new Error(`with ${JSON.stringify(withAspect)}, without ${JSON.stringify(without)}`);
+};
+checks['Stretch to fill is the start: the canvas is the whole frame, and the game is not asked for a size at Full until something changes it'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_ASPECT_SHELL());
+  await sleep(300);
+  const now = await chrome.evaluate(ASPECT_STATE);
+  if (now.boxed || now.canvas[0] !== now.frame[0] || now.canvas[1] !== now.frame[1] || now.asked !== null || now.shape !== 'fill' || now.label !== 'Aspect ratio: Stretch to fill') throw new Error(`got ${JSON.stringify(now)}`);
+};
+checks['a 4:3 Aspect ratio puts the canvas at that shape in the middle of the frame, asks the game for that size, keeps the choice, and Stretch to fill takes it all back'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_ASPECT_SHELL());
+  await chrome.evaluate(CHOOSE_ASPECT('4:3'));
+  const boxed = await chrome.evaluate(ASPECT_STATE);
+  const [fw, fh] = boxed.frame, [cw, ch] = boxed.canvas;
+  const wantW = Math.min(fw, fh * 4 / 3), wantH = Math.min(fh, fw * 3 / 4);
+  const ok = boxed.boxed && Math.abs(cw - wantW) <= 1 && Math.abs(ch - wantH) <= 1 && Math.abs(boxed.asked?.[0] - Math.round(wantW)) <= 1 && Math.abs(boxed.asked?.[1] - Math.round(wantH)) <= 1
+    && boxed.saved === '4:3' && boxed.label === 'Aspect ratio: 4:3 (original)';
+  await chrome.evaluate(CHOOSE_ASPECT('fill'));
+  const back = await chrome.evaluate(ASPECT_STATE);
+  if (!ok || back.boxed || back.canvas[0] !== back.frame[0] || back.canvas[1] !== back.frame[1] || back.asked?.[0] !== back.frame[0] || back.asked?.[1] !== back.frame[1] || back.saved !== 'fill') {
+    throw new Error(`boxed ${JSON.stringify(boxed)} (wanted ${wantW} x ${wantH}), back ${JSON.stringify(back)}`);
+  }
+};
+checks['the Aspect ratio button of the bar goes through the choices, and a saved choice shows from the start'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_ASPECT_SHELL());
+  const seen = [];
+  for (let i = 0; i < 5; i++) {
+    await chrome.evaluate(`document.getElementById('b-aspect').click()`);
+    seen.push((await chrome.evaluate(ASPECT_STATE)).shape);
+  }
+  await fresh();
+  await chrome.evaluate(MAKE_ASPECT_SHELL({ 't.aspect': '16:9' }));
+  await sleep(300);
+  const saved = await chrome.evaluate(ASPECT_STATE);
+  if (JSON.stringify(seen) !== JSON.stringify(['4:3', '16:10', '16:9', '21:9', 'fill']) || !saved.boxed || saved.shape !== '16:9' || saved.label !== 'Aspect ratio: 16:9') throw new Error(`seen ${JSON.stringify(seen)}, saved ${JSON.stringify(saved)}`);
+};
+checks['Widescreen filler fills the bars with a blurred copy of the game while the picture has a shape of its own, and not at Stretch to fill'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_ASPECT_SHELL());
+  await chrome.evaluate(`document.getElementById('b-wide').click()`);
+  const stretchOn = await chrome.evaluate(ASPECT_STATE);
+  await chrome.evaluate(CHOOSE_ASPECT('4:3'));
+  const shapedOn = await chrome.evaluate(ASPECT_STATE);
+  await chrome.evaluate(`document.getElementById('b-wide').click()`);
+  const shapedOff = await chrome.evaluate(ASPECT_STATE);
+  const saved = await chrome.evaluate(`localStorage.getItem('t.wide')`);
+  if (stretchOn.filler || stretchOn.pressed !== 'true' || !shapedOn.filler || !shapedOn.wide || shapedOff.filler || shapedOff.pressed !== 'false' || saved !== '0') {
+    throw new Error(`stretch ${JSON.stringify(stretchOn)}, shaped ${JSON.stringify(shapedOn)}, off ${JSON.stringify(shapedOff)}, saved ${saved}`);
+  }
+};
+checks['the Frame rate choice is kept and given to the game at once, and a kept one is given when the game is up; one that is not a choice is the default'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_ASPECT_SHELL());
+  await chrome.evaluate(`(() => { const s = document.getElementById('smooth'); s.value = '30'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+  const now = await chrome.evaluate(`({ rate: window.__rate, saved: localStorage.getItem('t.framerate') })`);
+  await fresh();
+  await chrome.evaluate(MAKE_ASPECT_SHELL({ 't.framerate': '60' }));
+  const kept = await chrome.evaluate(`({ rate: window.__rate, shown: document.getElementById('smooth').value })`);
+  await fresh();
+  await chrome.evaluate(MAKE_ASPECT_SHELL({ 't.framerate': 'bogus' }));
+  const bad = await chrome.evaluate(`({ rate: window.__rate, shown: document.getElementById('smooth').value })`);
+  if (JSON.stringify(now) !== JSON.stringify({ rate: ['0', '30'], saved: '30' }) || JSON.stringify(kept) !== JSON.stringify({ rate: ['60'], shown: '60' }) || JSON.stringify(bad) !== JSON.stringify({ rate: ['0'], shown: '0' })) {
+    throw new Error(`now ${JSON.stringify(now)}, kept ${JSON.stringify(kept)}, bad ${JSON.stringify(bad)}`);
+  }
+};
+checks['Brightness and Gamma are the game\'s own: they start at what the game has (its default when it has none), every move goes to the game, and no filter is put over the picture'] = async () => {
+  await fresh();
+  await chrome.evaluate('window.__x = 1;');
+  await chrome.evaluate(MAKE_ASPECT_SHELL());
+  const start = await chrome.evaluate(`({ b: document.getElementById('brightness').value, g: document.getElementById('gamma').value })`);
+  await chrome.evaluate(`(() => { for (const [id, value] of [['brightness', '40'], ['gamma', '75']]) { const s = document.getElementById(id); s.value = value; s.dispatchEvent(new Event('input', { bubbles: true })); } })()`);
+  const moved = await chrome.evaluate(`({ light: window.__light, bright: document.getElementById('frame').classList.contains('bright') })`);
+  // (a game that has numbers of its own: the sliders start there)
+  await fresh();
+  await chrome.evaluate(`localStorage.clear(); window.__preset = true;`);
+  await chrome.evaluate(MAKE_ASPECT_SHELL().replace('window.__lightNow = {};', 'window.__lightNow = { brightness: 25, gamma: 80 };'));
+  const had = await chrome.evaluate(`({ b: document.getElementById('brightness').value, g: document.getElementById('gamma').value })`);
+  if (JSON.stringify(start) !== JSON.stringify({ b: '0', g: '58' }) || JSON.stringify(moved) !== JSON.stringify({ light: [['brightness', 40], ['gamma', 75]], bright: false }) || JSON.stringify(had) !== JSON.stringify({ b: '25', g: '80' })) {
+    throw new Error(`start ${JSON.stringify(start)}, moved ${JSON.stringify(moved)}, had ${JSON.stringify(had)}`);
+  }
+};
+checks['refreshing the game\'s values sets Brightness, Gamma and the volumes from the game again'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_ASPECT_SHELL());
+  await chrome.evaluate(`window.__lightNow = { brightness: 60, gamma: 10 }; window.__shell.refreshVolumes();`);
+  const now = await chrome.evaluate(`({ b: document.getElementById('brightness').value, g: document.getElementById('gamma').value })`);
+  if (JSON.stringify(now) !== JSON.stringify({ b: '60', g: '10' })) throw new Error(`got ${JSON.stringify(now)}`);
+};
+
 // ---- the audit: a canvas game that gives everything a full one can (a picture size, volumes, key bindings with mouse buttons, data, a Game section, Forget data) against the mapping
 // table of the design (2026-12-07-games-with-their-own-canvas-design.md): every row the table keeps is there, every row it marks "not built" is not
 const FULL_SHELL = `(async () => {
@@ -887,7 +1048,7 @@ checks['the rows of a full canvas game are the rows of the mapping table: those 
     },
   };
   // the rows it marks "not built": the scaler, its scale, the renderer, the frame rate, the sub-pixel scroll, the shape, the widescreen filler, steering, touch, Capture mouse
-  const notBuilt = ['Scaler', 'Scale', 'Renderer', 'Frame rate', 'Sub-pixel scroll', 'Shape', 'Widescreen filler', 'Steer with', 'Touch controls', 'Capture mouse', 'Capture mouse on click', 'Scanlines'];
+  const notBuilt = ['Scaler', 'Scale', 'Renderer', 'Frame rate', 'Sub-pixel scroll', 'Aspect ratio', 'Widescreen filler', 'Steer with', 'Touch controls', 'Capture mouse', 'Capture mouse on click', 'Scanlines'];
   const all = [...got.top, ...Object.values(got.sections).flat()];
   const present = notBuilt.filter((label) => all.includes(label));
   if (JSON.stringify(got) !== JSON.stringify(want) || present.length) throw new Error(`got ${JSON.stringify(got)}\n      expected ${JSON.stringify(want)}\n      rows that are marked not built and are there: ${JSON.stringify(present)}`);
