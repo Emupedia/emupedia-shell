@@ -69,11 +69,30 @@ const tests = {
     assert.deepEqual(pictureResolution({ width: 1920, height: 1080, divisor: 3 }), { width: 640, height: 360 });
     assert.deepEqual(pictureResolution({ width: 1920, height: 1080, divisor: 4 }), { width: 480, height: 270 });
   },
-  'the resolution is of the size that is asked for (rounded before the density), so it is what the game really draws, and never less than one pixel': () => {
-    // asked: 1264/2 = 632 and 625/2 = 312.5 -> 313; the game draws those times 1.5 (948, 469.5 -> 470)
-    assert.deepEqual(pictureResolution({ width: 1264, height: 625, divisor: 2, density: 1.5 }), { width: 948, height: 470 });
+  'the resolution is of the size that is asked for (rounded before the density, and the half pixel that the density leaves cut off, as the engine does), so it is what the game really draws, and never less than one pixel': () => {
+    // asked: 1264/2 = 632 and 625/2 = 312.5 -> 313; the game draws those times 1.5 (948, 469.5 -> 469, as seen on the real engine: 427 x 1.5 = 640 and 647 x 1.5 = 970)
+    assert.deepEqual(pictureResolution({ width: 1264, height: 625, divisor: 2, density: 1.5 }), { width: 948, height: 469 });
+    assert.deepEqual(pictureResolution({ width: 1280, height: 647, divisor: 3, density: 1.5 }), { width: 640, height: 324 });
+    assert.deepEqual(pictureResolution({ width: 1280, height: 647, divisor: 1, density: 1.5 }), { width: 1920, height: 970 });
     assert.deepEqual(pictureResolution({ width: 0, height: 0 }), { width: 1, height: 1 });
     assert.deepEqual(pictureResolution({ width: 1264, height: 625 }), { width: 1264, height: 625 });
+  },
+  'a game that cannot draw smaller than a size (the engine\'s 320x200) is asked for at least it, at the shape of the box: the size is made larger, both ways, until it fits': () => {
+    const min = { width: 320, height: 200 };
+    // a quarter of 1280x647 is 320x161.75: too low, so both are scaled by 200/161.75 to 396x200 (the shape of the box is kept)
+    assert.deepEqual(pictureSize({ width: 1280, height: 647, divisor: 4, min }), { width: 396, height: 200 });
+    // a quarter of a 800x1000 box is 200x250: too narrow, so 320x400
+    assert.deepEqual(pictureSize({ width: 800, height: 1000, divisor: 4, min }), { width: 320, height: 400 });
+    // a size that is large enough is as it was, and so is any size when the game has no minimum
+    assert.deepEqual(pictureSize({ width: 1280, height: 813, divisor: 4, min }), { width: 320, height: 203 });
+    assert.deepEqual(pictureSize({ width: 1280, height: 647, divisor: 4 }), { width: 320, height: 162 });
+    // a box that has no size is not scaled up from nothing (no shape to keep): the smallest the game can draw
+    assert.deepEqual(pictureSize({ width: 0, height: 0, divisor: 2, min }), { width: 320, height: 200 });
+  },
+  'the resolution says the minimum too: 594x300 for a quarter of 1280x647 at a device pixel ratio of 1.5 where the game cannot draw below 320x200 (and 480x243 where it can)': () => {
+    const min = { width: 320, height: 200 };
+    assert.deepEqual(pictureResolution({ width: 1280, height: 647, divisor: 4, density: 1.5, min }), { width: 594, height: 300 });
+    assert.deepEqual(pictureResolution({ width: 1280, height: 647, divisor: 4, density: 1.5 }), { width: 480, height: 243 });
   },
   'a divisor is a number or a string that is one of the four, anything else is Full': () => {
     assert.equal(divisorOf('3'), 3);

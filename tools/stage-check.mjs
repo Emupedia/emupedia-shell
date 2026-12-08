@@ -1410,12 +1410,12 @@ checks['an import that the game fails, whatever it rejects with, is told to the 
   }
 };
 // a canvas shell for the video controls (canvas-video.js): with a `picture` that records what the game is asked for (window.__asked), or without
-const MAKE_VIDEO_SHELL = (picture, prefs = {}, density = '') => `(async () => {
+const MAKE_VIDEO_SHELL = (picture, prefs = {}, density = '', min = '') => `(async () => {
   localStorage.clear();
   for (const [key, value] of Object.entries(${JSON.stringify(prefs)})) localStorage.setItem(key, value);
   const { createCanvasShell } = await import('/web/canvas-shell.js');
   window.__asked = [];
-  window.__shell = createCanvasShell({ id: 't', canvas: document.getElementById('g'), stage: { label: 'Game' }, sdl: false${picture ? `, picture: { size: (width, height) => window.__asked.push([width, height])${density ? `, density: () => ${density}` : ''} }` : ''} });
+  window.__shell = createCanvasShell({ id: 't', canvas: document.getElementById('g'), stage: { label: 'Game' }, sdl: false${picture ? `, picture: { size: (width, height) => window.__asked.push([width, height])${density ? `, density: () => ${density}` : ''}${min ? `, min: ${min}` : ''} }` : ''} });
   window.__shell.show();
   window.__shell.start();
 })()`;
@@ -1517,8 +1517,8 @@ checks['the Video row of a canvas game shows its Scale, as the row of a game wit
   const plain = got.map((v) => v.replace(/ \(\d+×\d+\)/, ''));
   if (JSON.stringify(plain) !== JSON.stringify(['1x', 'CRT, 1x', '0.5x', 'CRT, 0.25x', 'CRT', ''])) throw new Error(`got ${JSON.stringify(got)}`);
 };
-// what the Scale labels should say with the frame's box as it is now: the box in CSS pixels over the divisor, rounded, times the density the game says
-const EXPECT_LABELS = (density = 1) => `(() => { const f = document.getElementById('frame'); return ['1x', '0.5x', '0.33x', '0.25x'].map((name, i) => name + ' (' + Math.round(Math.max(1, Math.round(f.clientWidth / (i + 1))) * ${density}) + '\\u00d7' + Math.round(Math.max(1, Math.round(f.clientHeight / (i + 1))) * ${density}) + ')'); })()`;
+// what the Scale labels should say with the frame's box as it is now: the box in CSS pixels over the divisor, rounded, times the density the game says, with the half pixel cut off as the engine does
+const EXPECT_LABELS = (density = 1) => `(() => { const f = document.getElementById('frame'); return ['1x', '0.5x', '0.33x', '0.25x'].map((name, i) => name + ' (' + Math.floor(Math.max(1, Math.round(f.clientWidth / (i + 1))) * ${density} + 1e-9) + '\\u00d7' + Math.floor(Math.max(1, Math.round(f.clientHeight / (i + 1))) * ${density} + 1e-9) + ')'); })()`;
 const SCALE_LABELS = `[...document.getElementById('picturesize').options].map((o) => o.textContent)`;
 checks['the Scale labels say the resolution each size gives for the window, change with the window, count the pixels the game draws for each it is asked for, and are plain while there is no box'] = async () => {
   await fresh();
@@ -1540,6 +1540,29 @@ checks['the Scale labels say the resolution each size gives for the window, chan
   if (!ask(first.got, first.want) || !/^1x \(\d+×\d+\)$/.test(first.shown) || !ask(resized.got, resized.want) || ask(resized.got, first.got)
     || !ask(hidden, ['1x', '0.5x', '0.33x', '0.25x']) || !ask(dense.got, dense.want) || ask(dense.got, first.got)) {
     throw new Error(`first ${JSON.stringify(first)}, resized ${JSON.stringify(resized)}, hidden ${JSON.stringify(hidden)}, dense ${JSON.stringify(dense)}`);
+  }
+};
+checks['the Scale list of a game with a scaler (Raptor) says the resolution each size gives, in the same way as the Scale list of a canvas game: "3x (960x600)", of its 320x200 picture'] = async () => {
+  await fresh();
+  await chrome.evaluate(BUILD_DOS);
+  const got = await chrome.evaluate(`[...document.getElementById('scale').options].map((o) => [o.value, o.textContent])`);
+  const want = [2, 3, 4, 6, 8].map((n) => [String(n), `${n}x (${320 * n}×${200 * n})`]);
+  if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
+};
+checks['a game that cannot draw below a size (min) is asked for at least it, at the shape of the window, and the Scale labels say that size and not the smaller one that was not asked'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_VIDEO_SHELL(true, { 't.picturesize': '4' }, '1.5', '{ width: 320, height: 200 }'));
+  await chrome.evaluate(`(() => { const f = document.getElementById('frame'); f.style.width = '640px'; f.style.height = '320px'; })()`);
+  await chrome.evaluate(`window.__shell.picture.apply()`);
+  await sleep(600);
+  const got = await chrome.evaluate(`({ asked: window.__asked.at(-1), labels: ${SCALE_LABELS}, box: (() => { const f = document.getElementById('frame'); return [f.clientWidth, f.clientHeight]; })() })`);
+  // the quarter of the box, made larger both ways until it is as large as the smallest size, which keeps its shape
+  const [w, h] = got.box.map((n) => n / 4), k = Math.max(1, 320 / w, 200 / h);
+  const want = [Math.round(w * k), Math.round(h * k)];
+  const shapeKept = Math.abs(got.asked[0] / got.asked[1] - got.box[0] / got.box[1]) < 0.02;
+  const label = `0.25x (${Math.floor(want[0] * 1.5)}\u00d7${Math.floor(want[1] * 1.5)})`;
+  if (!ask(got.asked, want) || got.asked[0] < 320 || got.asked[1] < 200 || !shapeKept || got.labels[3] !== label || got.labels[0] === '1x') {
+    throw new Error(`asked ${JSON.stringify(got.asked)}, want ${JSON.stringify(want)}, labels ${JSON.stringify(got.labels)}, want ${label}`);
   }
 };
 checks['the Scale list of the panel shows the resolutions, and choosing one of them by its label with the resolution acts and is kept'] = async () => {
