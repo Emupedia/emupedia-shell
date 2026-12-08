@@ -1033,6 +1033,60 @@ checks['refreshing the game\'s values sets Brightness, Gamma and the volumes fro
   const now = await chrome.evaluate(`({ b: document.getElementById('brightness').value, g: document.getElementById('gamma').value })`);
   if (JSON.stringify(now) !== JSON.stringify({ b: '60', g: '10' })) throw new Error(`got ${JSON.stringify(now)}`);
 };
+checks['the Brightness and Gamma sliders of the Video list are as wide as each other and begin at the same place (their labels are as wide, as the three volumes\' are)'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_ASPECT_SHELL());
+  const got = await chrome.evaluate(`(async () => {
+    ${ROWS}
+    document.querySelector('#b-settings').click();
+    await wait(500);
+    await open('Video');
+    const bars = [...document.querySelectorAll('#bar-panel .prange')];
+    const box = (row, selector) => { const r = row.querySelector(selector).getBoundingClientRect(); return { left: r.left, width: r.width }; };
+    return bars.map((row) => ({ label: row.querySelector('.rl').textContent.trim(), name: box(row, '.rl'), slider: box(row, 'input'), value: box(row, '.rv') }));
+  })()`);
+  const [b, g] = [got.find((r) => r.label === 'Brightness'), got.find((r) => r.label === 'Gamma')];
+  const same = (x, y) => Math.abs(x.left - y.left) < 0.5 && Math.abs(x.width - y.width) < 0.5;        // (half a pixel: the two icons are not the same width to the last decimal)
+  if (!b || !g || !same(b.slider, g.slider) || !same(b.name, g.name) || !same(b.value, g.value) || !(b.slider.width > 100)) {
+    throw new Error(`got ${JSON.stringify(got)}`);
+  }
+};
+checks['a game that moves its own Brightness and Gamma (light.watch) has the sliders of the settings panel follow it while the game runs, not while one is held, and not after it stopped'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_ASPECT_SHELL().replace('light: {', 'light: { watch: 40,'));
+  const panel = () => chrome.evaluate(`[...document.querySelectorAll('#bar-panel .prange')].filter((r) => /^(Brightness|Gamma)$/.test(r.querySelector('.rl').textContent.trim())).map((r) => [r.querySelector('input').value, r.querySelector('.rv').textContent])`);
+  const model = () => chrome.evaluate(`[document.getElementById('brightness').value, document.getElementById('gamma').value]`);
+  await chrome.evaluate(`(async () => { ${ROWS} document.querySelector('#b-settings').click(); await wait(500); await open('Video'); })()`);
+  const start = await model();
+  // the game's own Video options moved them
+  await chrome.evaluate(`window.__lightNow = { brightness: 60, gamma: 10 };`);
+  await sleep(400);
+  const followed = { model: await model(), panel: await panel() };
+  // a slider that is held is not moved under the pointer
+  await chrome.evaluate(`document.querySelector('#bar-panel .prange input').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));`);
+  await chrome.evaluate(`window.__lightNow = { brightness: 90, gamma: 10 };`);
+  await sleep(400);
+  const held = await panel();
+  await chrome.evaluate(`window.dispatchEvent(new PointerEvent('pointerup'));`);
+  await sleep(400);
+  const let_go = await panel();
+  // the game has stopped: nothing is read from it
+  await chrome.evaluate(`window.__shell.stop(); window.__lightNow = { brightness: 5, gamma: 5 };`);
+  await sleep(300);
+  const after = await model();
+  if (JSON.stringify(start) !== JSON.stringify(['0', '58']) || JSON.stringify(followed) !== JSON.stringify({ model: ['60', '10'], panel: [['60', '60%'], ['10', '10%']] })
+    || JSON.stringify(held) !== JSON.stringify([['60', '60%'], ['10', '10%']]) || JSON.stringify(let_go) !== JSON.stringify([['90', '90%'], ['10', '10%']]) || JSON.stringify(after) !== JSON.stringify(['90', '10'])) {
+    throw new Error(`start ${JSON.stringify(start)}, followed ${JSON.stringify(followed)}, held ${JSON.stringify(held)}, let go ${JSON.stringify(let_go)}, after the stop ${JSON.stringify(after)}`);
+  }
+};
+checks['a game without light.watch is not read from again behind the sliders (they change when the page says so)'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_ASPECT_SHELL());
+  await chrome.evaluate(`window.__lightNow = { brightness: 60, gamma: 10 };`);
+  await sleep(400);
+  const got = await chrome.evaluate(`[document.getElementById('brightness').value, document.getElementById('gamma').value]`);
+  if (JSON.stringify(got) !== JSON.stringify(['0', '58'])) throw new Error(`got ${JSON.stringify(got)}`);
+};
 
 // ---- the audit: a canvas game that gives everything a full one can (a picture size, volumes, key bindings with mouse buttons, data, a Game section, Forget data) against the mapping
 // table of the design (2026-12-07-games-with-their-own-canvas-design.md): every row the table keeps is there, every row it marks "not built" is not
