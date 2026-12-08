@@ -41,6 +41,13 @@ const READ = `(async () => {
   document.querySelector('#b-settings').click();
   await wait(500);
   const sections = { '': rows() };
+  // the key pictures of a list (How to play draws the keys with them): how many, and how many did not load (a file that is not there, a name that changed)
+  const capPictures = {};
+  const countCaps = async (label) => {
+    const caps = [...document.querySelectorAll('#bar-panel img.cap')];
+    await Promise.all(caps.map((i) => i.decode().catch(() => {})));
+    if (caps.length) capPictures[label] = { count: caps.length, broken: caps.filter((i) => !i.complete || i.naturalWidth === 0).length };
+  };
   const first = rows().filter((r) => r.cls.includes('go') && !r.cls.includes('back')).map((r) => r.label);
   for (const label of first) {
     const entry = [...document.querySelectorAll('#bar-panel .prow.go')].find((e) => e.querySelector('.rl').textContent.trim() === label);
@@ -48,6 +55,7 @@ const READ = `(async () => {
     entry.click();
     await wait(500);
     sections[label] = rows();
+    await countCaps(label);
     const back = document.querySelector('#bar-panel .prow.back');
     if (back) { back.click(); await wait(500); }
   }
@@ -55,6 +63,7 @@ const READ = `(async () => {
     stageHtml: stage.outerHTML,
     modelHtml: document.querySelector('#settings-model').innerHTML,
     sections,
+    capPictures,
     storageKeys: Object.keys(localStorage).sort(),
   };
 })()`;
@@ -83,7 +92,7 @@ async function run({ site, shell, out }) {
     const result = { ...read, stageHtml: site_(read.stageHtml), modelHtml: site_(read.modelHtml), console: consoleLines };
     fs.mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
     fs.writeFileSync(out, `${JSON.stringify(result, null, 2)}\n`);
-    console.log(`${out}: ${Object.keys(result.sections).length} lists of rows, ${consoleLines.length} console lines, ${result.storageKeys.length} stored keys`);
+    console.log(`${out}: ${Object.keys(result.sections).length} lists of rows, ${Object.values(result.capPictures).reduce((n, c) => n + c.count, 0)} key pictures, ${consoleLines.length} console lines, ${result.storageKeys.length} stored keys`);
   } finally {
     await chrome.close();
     await server.close();
@@ -94,12 +103,16 @@ async function run({ site, shell, out }) {
 function compare(aFile, bFile) {
   const a = JSON.parse(fs.readFileSync(aFile, 'utf8')), b = JSON.parse(fs.readFileSync(bFile, 'utf8'));
   const problems = [];
-  for (const key of ['stageHtml', 'modelHtml']) if (a[key] !== b[key]) problems.push(`${key} differs (${a[key].length} and ${b[key].length} characters)`);
+  // (the frame rate that the page measured for the display, "Smooth (display rate, 144 fps)", is the machine's and changes with its load: it is compared as a number of frames)
+  const steady = (text) => text.replace(/\d+ fps/g, '# fps');
+  for (const key of ['stageHtml', 'modelHtml']) if (steady(a[key]) !== steady(b[key])) problems.push(`${key} differs (${a[key].length} and ${b[key].length} characters)`);
   const labels = new Set([...Object.keys(a.sections), ...Object.keys(b.sections)]);
   for (const label of labels) {
-    const x = JSON.stringify(a.sections[label] ?? null), y = JSON.stringify(b.sections[label] ?? null);
+    const x = steady(JSON.stringify(a.sections[label] ?? null)), y = steady(JSON.stringify(b.sections[label] ?? null));
     if (x !== y) problems.push(`the rows of "${label || 'the list of sections'}" differ:\n    ${x}\n    ${y}`);
   }
+  if (JSON.stringify(a.capPictures ?? {}) !== JSON.stringify(b.capPictures ?? {})) problems.push(`the key pictures differ: ${JSON.stringify(a.capPictures ?? {})} and ${JSON.stringify(b.capPictures ?? {})}`);
+  for (const [label, caps] of Object.entries(b.capPictures ?? {})) if (caps.broken) problems.push(`${caps.broken} of the ${caps.count} key pictures of "${label}" did not load`);
   if (JSON.stringify(a.storageKeys) !== JSON.stringify(b.storageKeys)) problems.push(`stored keys differ: ${a.storageKeys} and ${b.storageKeys}`);
   const only = (x, y) => x.filter((line) => !y.includes(line));
   if (only(a.console, b.console).length || only(b.console, a.console).length) problems.push(`console lines differ:\n    only in the first: ${JSON.stringify(only(a.console, b.console))}\n    only in the second: ${JSON.stringify(only(b.console, a.console))}`);

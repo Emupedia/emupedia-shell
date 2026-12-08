@@ -172,11 +172,16 @@ keys: {
 A click on a row waits for the next key, and that key (and its release) goes to the bar and not to the game. A key does one thing: a key another action had is taken from it, and the
 screen says so. Esc leaves the wait, and Leave this key empty clears the row.
 
-**How to play** of a game with a provider is drawn from it when the view opens, so it shows the bindings as they are: a section for each group of the actions, a row for each action that has
-a key (the key pictures of `web/keys/` where `code(key)` gives the code of a key, a text key where not; a mouse button is in the Mouse section and not among the keys), the mouse buttons
-that do something, what the game adds through `bar.menu.howTo.more(kit)` (HTML; `kit` has `capCode`, `capText` and `row`), and a page section: F11, where the bar is, Controls, and, while
-Ask before closing is on, that closing or reloading the page asks first. Pack `web/keys/` with the page (the files are named in code, which a pack that follows the imports does not see).
-The key drawings are Kai Noack's, see Licence.
+**How to play** of a game with a provider is drawn from it when the view opens, so it shows the bindings as they are, laid out as Raptor's is: a Mouse section with a picture of the mouse, each button in
+the colour of what it does (a colour goes to an action, the first four in the order of the buttons; a button that does nothing is grey; the wheel colours the middle part when the middle
+button does nothing) and a list of the buttons that do something with the same coloured dots, and the game's note under it (`bar.menu.howTo.mouseNote`, HTML); a Keyboard section with what the game
+draws itself (`bar.menu.howTo.keyboard(kit)` answers rows: `kit.keysOf(action)` the keys now bound to an action, `kit.cluster({ up, down, left, right })` four places of `[action, key]` or nothing
+drawn as the arrow keys of a keyboard, `kit.row(caps, text)`, `kit.capCode`, `kit.capText`; a pair of an action and a key that a cluster drew is not listed again below); then a section for each group
+of the actions, a row for each action that has a key left (the key pictures of `web/keys/` where `code(key)` gives the code of a key, a text key where not; a mouse button is in the Mouse section and
+not among the keys); what the game adds through `bar.menu.howTo.more(kit)` (HTML; `kit` has `capCode`, `capText`, `row` and `touchOff`, true when Show controls says never); and a page section: F11,
+where the bar is, Controls, and, while Ask before closing is on, that closing or reloading the page asks first. Which picture shows which key is `web/cap-files.js` (`capFile(code)`, by
+KeyboardEvent.code: a letter is its own file, `Comma` is `comma-lt`, the left and the right Shift are `shift` and `shift-right`, and so on); a key with no picture (the two tall Enters) is drawn as
+text on a key of the same look. Pack `web/keys/` with the page (the files are named in code, which a pack that follows the imports does not see). The key drawings are Kai Noack's, see Licence.
 
 **The words** of the bar that are about a game with a 320x200 picture and a scaler (the Video and User Interface hover texts, and the help of Ask before closing, which says "the mission") are
 put right for a canvas game: `createCanvasShell` gives the bar `texts.video` and `texts.interface` of its own, and `bar.texts.askLeave` is the game's to word. `bar.texts` comes over all of them.
@@ -214,13 +219,13 @@ one-time script `wasm/bench-effects.mjs` of the Half-Life page.
 |---|---|
 | `web/` | What the site serves: `shell.js` (entry), `canvas-shell.js` (the entry for a game with its own canvas), `dom.js` (the stage), `bar.js`, `video.js`, `input.js`, `touch.js`, `page.js`, `native.js` (the frame counter and key isolation of a game with its own canvas), `volumes.js`, `canvas-video.js`, `display.js` and `picture-size.js` (the screen effects, Picture size and Brightness of a game with its own canvas), `sdl/` (the SDL kit), the renderers and shaders (`effect-shaders.js` has the effects' GLSL, `effect-wgsl.js` their WGSL), `style.css`, `keys/` (keyboard key drawings), `vendor/` (nipplejs, MIT). |
 | `native/scalers/` | The C scalers; `NOTICE.md` has their authors and licences. |
-| `tools/` | The depixelizer's build, the checks of the scalers (and `pointer-test.mjs`, that of the pointer lock) and the generators of their tables; the tests of the game's-own-canvas parts (`volumes-test.mjs`, `native-test.mjs`, `page-test.mjs`, `sdl-*-test.mjs`, each `node tools/<name>.mjs`); `stage-check.mjs`, which runs the stage, the bar and `createCanvasShell` in Chrome; `raptor-reference.mjs`, which shows that a change of the shell leaves Raptor's page as it is; `lib/chrome.mjs`, their Chrome and static server. |
+| `tools/` | The depixelizer's build, the checks of the scalers (and `pointer-test.mjs`, that of the pointer lock) and the generators of their tables; the tests of the game's-own-canvas parts (`cap-files-test.mjs`, which key picture shows which key, `volumes-test.mjs`, `native-test.mjs`, `page-test.mjs`, `sdl-*-test.mjs`, each `node tools/<name>.mjs`); `stage-check.mjs`, which runs the stage, the bar and `createCanvasShell` in Chrome; `raptor-reference.mjs`, which shows that a change of the shell leaves Raptor's page as it is; `lib/chrome.mjs`, their Chrome and static server. |
 | `screenshots/` | The pictures of this README. |
 | `docs/` | `scaler-family.html`: the lineage and history of the scalers, and those EmuShell does not have. |
 
 ## Licence
 
 GPL version 2 or later (`LICENSE`), as the code of several scalers requires (a few scalers whose source states no licence, or only a non-commercial one, are in all the same, on purpose: Scale2xSFX and Scale3xSFX, and the EPX variants B and C; their rows of `native/scalers/NOTICE.md` say so). The shaders of cut, 2xPM and Edge are GPL version 3 or later (not 2): a build that has them is conveyed under GPL version 3, which the "or later" of this project allows; hq2x, hq3x and hq4x are LGPL (`native/scalers/NOTICE.md`,
-`native/scalers/COPYING.LGPLv3`). The keyboard key drawings (`web/keys/`) are from
+`native/scalers/COPYING.LGPLv3`). The keyboard key drawings (`web/keys/`: all 108 files of `single-keys-bordered/svg`, kept with the names they have there, version 1.1 of 2022-01-04) are from
 Kai Noack's [Free Keyboard Graphics and Key Icons for Screencasts](https://github.com/q2apro/keyboard-keys-speedflips) (speedflips, 2014, public domain), who cut them from
 [Computer keyboard US.svg](https://commons.wikimedia.org/wiki/File:Computer_keyboard_US.svg) on Wikimedia Commons (Incnis Mrsi, after Oona Räisänen's *Computer keyboard Danish layout*), public domain. The Emupedia logo is Emupedia's.

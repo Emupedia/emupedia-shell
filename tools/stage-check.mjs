@@ -220,16 +220,20 @@ const BUILD_KEYS = `(async () => {
   window.__calls = [];
   window.__bindings = { w: '+forward', UPARROW: '+forward', SPACE: '+jump', e: '+use' };
   if (window.__withMouse) window.__bindings.MOUSE1 = '+use';
+  if (window.__wheel) Object.assign(window.__bindings, { MOUSE2: '+jump', MWHEELUP: '+forward' });
+  if (window.__clusters) Object.assign(window.__bindings, { s: '+back', DOWNARROW: '+back', a: '+moveleft', LEFTARROW: '+left', d: '+moveright', RIGHTARROW: '+right', q: '+forward' });
   window.__ready = !window.__notReady;
   const keys = {
     actions: [
       { id: '+forward', label: 'Move forward', group: 'Movement' }, { id: '+jump', label: 'Jump', group: 'Movement' },
       { id: '+use', label: 'Use', group: 'Actions', help: 'Buttons and people.' },
+      ...(window.__clusters ? [{ id: '+back', label: 'Move back', group: 'Movement' }, { id: '+moveleft', label: 'Step left', group: 'Movement' }, { id: '+moveright', label: 'Step right', group: 'Movement' },
+        { id: '+left', label: 'Turn left', group: 'Movement' }, { id: '+right', label: 'Turn right', group: 'Movement' }] : []),
     ],
     slots: 2, live: true,
-    ...(window.__withMouse ? { mouse: { buttons: [{ key: 'MOUSE1', label: 'Left button' }, { key: 'MOUSE2', label: 'Right button' }] } } : {}),
+    ...(window.__withMouse ? { mouse: { buttons: [{ key: 'MOUSE1', label: 'Left button' }, { key: 'MOUSE2', label: 'Right button' }, ...(window.__wheel ? [{ key: 'MOUSE3', label: 'Middle button' }, { key: 'MWHEELUP', label: 'Wheel up' }, { key: 'MWHEELDOWN', label: 'Wheel down' }] : [])] } } : {}),
     available: () => window.__ready,
-    ...(window.__noCode ? {} : { code: (k) => ({ w: 'KeyW', UPARROW: 'ArrowUp', SPACE: 'Space', e: 'KeyE', q: 'KeyQ' }[k] ?? '') }),
+    ...(window.__noCode ? {} : { code: (k) => ({ w: 'KeyW', UPARROW: 'ArrowUp', SPACE: 'Space', e: 'KeyE', q: 'KeyQ', s: 'KeyS', a: 'KeyA', d: 'KeyD', DOWNARROW: 'ArrowDown', LEFTARROW: 'ArrowLeft', RIGHTARROW: 'ArrowRight' }[k] ?? '') }),
     fromEvent: (e) => (e.code === 'F11' ? { refused: 'F11 belongs to the browser.' } : { key: e.key.length === 1 ? e.key.toLowerCase() : e.code }),
     label: (k) => k.toUpperCase(),
     read: () => ({ ...window.__bindings }),
@@ -245,7 +249,16 @@ const BUILD_KEYS = `(async () => {
     },
   };
   window.__keys = keys;
-  createBar(core, { keys, about: { label: 'About G', help: 'h' }, ...(window.__howTo ? { menu: { howTo: { more: () => '' } } } : {}) });
+  // (the game's parts of How to play: the keys of the movement as two clusters, as a game that knows its keys draws them, and a note for the mouse)
+  const clusters = (kit) => {
+    const arrow = (k) => /ARROW$/.test(k);
+    const pick = (id, arrows) => { const k = kit.keysOf(id).find((x) => arrow(x) === arrows); return k ? [id, k] : null; };
+    const set = (arrows, left, right) => { const e = { up: pick('+forward', arrows), down: pick('+back', arrows), left: pick(left, arrows), right: pick(right, arrows) }; return Object.values(e).some(Boolean) ? kit.cluster(e) : ''; };
+    const wasd = set(false, '+moveleft', '+moveright'), arrows = set(true, '+left', '+right');
+    return (wasd ? kit.row(wasd, 'WASD') : '') + (arrows ? kit.row(arrows, 'Arrows') : '');
+  };
+  const howTo = { ...(window.__howTo ? { more: () => '' } : {}), ...(window.__clusters ? { keyboard: clusters } : {}), ...(window.__note ? { mouseNote: 'Move the mouse to look around.' } : {}) };
+  createBar(core, { keys, about: { label: 'About G', help: 'h' }, ...(Object.keys(howTo).length ? { menu: { howTo } } : {}) });
 })()`;
 // opens the screen of the keys, and some helpers to press keys while it waits
 const KEYS_SCREEN = `${ROWS}
@@ -612,6 +625,7 @@ const HOW_TO_PLAY = `(async () => {
       rows: [...section.querySelectorAll('li')].map((li) => ({ caps: caps(li), bold: li.querySelector('b')?.textContent.trim() ?? '', what: li.querySelector('.what')?.textContent.trim() ?? '' })),
       notes: [...section.querySelectorAll('.how-note')].map((n) => n.textContent.trim()),
     })),
+    mouse: how.querySelector('svg.mouse') ? { buttons: [...how.querySelectorAll('svg.mouse .mbtn')].map((e) => e.getAttribute('class')), dots: [...how.querySelectorAll('.how-list .dot')].map((e) => e.getAttribute('class')) } : null,
     text: how.textContent,
   };
 })()`;
@@ -690,6 +704,53 @@ checks['How to play lists the mouse buttons that do something, with what they do
   // (a mouse button is in the Mouse section and not among the keys of its action)
   const asKey = got.sections.filter((s) => s.title !== 'Mouse').some((s) => s.rows.some((r) => r.caps.includes('text:MOUSE1')));
   if (!mouse || JSON.stringify(mouse.rows.map((r) => [r.bold, r.what])) !== JSON.stringify([['Left button', 'Use']]) || asKey) throw new Error(`got ${JSON.stringify(got.sections.map((s) => [s.title, s.rows]))}`);
+};
+checks['How to play draws the mouse as Raptor\'s page does: a picture with each button in the colour of what it does, the same dots in the list, and the game\'s note'] = async () => {
+  await fresh();
+  await chrome.evaluate(WITH_MOUSE + 'window.__wheel = true; window.__note = true;' + BUILD_KEYS);
+  const got = await chrome.evaluate(HOW_TO_PLAY);
+  const mouse = got.sections.find((s) => s.title === 'Mouse');
+  // (the left button does Use, the right Jump, the middle one has no action of its own and is the wheel's: Move forward; a colour goes to an action, in the order of the buttons)
+  const wantList = [['Left button', 'Use'], ['Right button', 'Jump'], ['Wheel up', 'Move forward']];
+  if (!mouse || got.sections[0].title !== 'Mouse' || !got.mouse || JSON.stringify(got.mouse.buttons) !== JSON.stringify(['mbtn a0', 'mbtn a1', 'mbtn a2'])
+    || JSON.stringify(got.mouse.dots) !== JSON.stringify(['dot a0', 'dot a1', 'dot a2']) || JSON.stringify(mouse.rows.map((r) => [r.bold, r.what])) !== JSON.stringify(wantList)
+    || JSON.stringify(mouse.notes) !== JSON.stringify(['Move the mouse to look around.'])) {
+    throw new Error(`got ${JSON.stringify([got.mouse, mouse])}`);
+  }
+};
+checks['the picture of the mouse leaves a button with no action in no colour'] = async () => {
+  await fresh();
+  await chrome.evaluate(WITH_MOUSE + BUILD_KEYS);
+  const got = await chrome.evaluate(HOW_TO_PLAY);
+  if (!got.mouse || JSON.stringify(got.mouse.buttons) !== JSON.stringify(['mbtn a0', 'mbtn', 'mbtn']) || JSON.stringify(got.mouse.dots) !== JSON.stringify(['dot a0'])) throw new Error(`got ${JSON.stringify(got.mouse)}`);
+};
+checks['How to play of a game that draws its movement as clusters has them in a Keyboard section, and lists the keys they did not draw as before'] = async () => {
+  await fresh();
+  await chrome.evaluate('window.__clusters = true;' + BUILD_KEYS);
+  const got = await chrome.evaluate(HOW_TO_PLAY);
+  const keyboard = got.sections.find((s) => s.title === 'Keyboard'), movement = got.sections.find((s) => s.title === 'Movement');
+  const wantKeyboard = [
+    { caps: ['text:', 'img:Q', 'text:', 'img:A', 'img:S', 'img:D'], what: 'WASD' },
+    { caps: ['text:', 'img:UPARROW', 'text:', 'img:LEFTARROW', 'img:DOWNARROW', 'img:RIGHTARROW'], what: 'Arrows' },
+  ];
+  // (Q is a key of Move forward too and came first in the cluster: W is not in one, so it is still listed, and Jump has no cluster)
+  const wantMovement = [{ caps: ['img:W'], what: 'Move forward' }, { caps: ['img:SPACE'], what: 'Jump' }];
+  const simple = (rows) => rows.map((r) => ({ caps: r.caps, what: r.what }));
+  if (!keyboard || !movement || JSON.stringify(got.sections.map((s) => s.title)) !== JSON.stringify(['Keyboard', 'Movement', 'Actions', 'This page'])
+    || JSON.stringify(simple(keyboard.rows)) !== JSON.stringify(wantKeyboard) || JSON.stringify(simple(movement.rows)) !== JSON.stringify(wantMovement)) {
+    throw new Error(`got ${JSON.stringify(got.sections.map((s) => [s.title, simple(s.rows)]))}`);
+  }
+};
+checks['a place of a cluster with no key is blank, and a cluster with no key at all has no row'] = async () => {
+  await fresh();
+  await chrome.evaluate('window.__clusters = true;' + BUILD_KEYS);
+  await chrome.evaluate(`(() => { delete window.__bindings.d; })()`);
+  const blank = (await chrome.evaluate(HOW_TO_PLAY)).sections.find((s) => s.title === 'Keyboard').rows[0].caps;
+  await fresh();                                                                    // (the view is drawn when it is opened: a new page for the next bindings)
+  await chrome.evaluate('window.__clusters = true;' + BUILD_KEYS);
+  await chrome.evaluate(`(() => { for (const k of ['s', 'a', 'd', 'q', 'w']) delete window.__bindings[k]; })()`);
+  const rows = (await chrome.evaluate(HOW_TO_PLAY)).sections.find((s) => s.title === 'Keyboard')?.rows ?? [];
+  if (JSON.stringify(blank) !== JSON.stringify(['text:', 'img:Q', 'text:', 'img:A', 'img:S', 'text:']) || rows.length !== 1 || rows[0].what !== 'Arrows') throw new Error(`blank ${JSON.stringify(blank)}, rows ${JSON.stringify(rows)}`);
 };
 checks['a game with no key provider and no INI keys has no How to play row'] = async () => {
   await fresh();
