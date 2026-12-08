@@ -1051,6 +1051,20 @@ checks['the Brightness and Gamma sliders of the Video list are as wide as each o
     throw new Error(`got ${JSON.stringify(got)}`);
   }
 };
+checks['the Aspect ratio row has an icon of its own: a frame with a 4:3 frame inside it, not the crop marks of the old Shape row, and no other row has the same drawing'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_ASPECT_SHELL());
+  const got = await chrome.evaluate(`(async () => {
+    ${ROWS}
+    document.querySelector('#b-settings').click();
+    await wait(500);
+    await open('Video');
+    return [...document.querySelectorAll('#bar-panel .prow, #bar-panel .prange')].filter((r) => r.querySelector('.ico svg')).map((r) => ({ label: r.querySelector('.rl').textContent.trim(), svg: r.querySelector('.ico svg').innerHTML }));
+  })()`);
+  const aspect = got.find((r) => r.label === 'Aspect ratio');
+  const frames = (aspect?.svg.match(/<rect /g) ?? []).length;
+  if (!aspect || frames !== 2 || /<path/.test(aspect.svg) || got.some((r) => r !== aspect && r.svg === aspect.svg)) throw new Error(`got ${JSON.stringify(aspect)} among ${got.length} rows`);
+};
 checks['a game that moves its own Brightness and Gamma (light.watch) has the sliders of the settings panel follow it while the game runs, not while one is held, and not after it stopped'] = async () => {
   await fresh();
   await chrome.evaluate(MAKE_ASPECT_SHELL().replace('light: {', 'light: { watch: 40,'));
