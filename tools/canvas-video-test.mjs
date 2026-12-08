@@ -1,10 +1,10 @@
-// Checks web/canvas-video.js (the Picture size, Screen effect and Brightness controls of a game that draws its own canvas: the table of the 19 effects with their texts, the
+// Checks web/canvas-video.js (the Scale, Screen effect and Brightness controls of a game that draws its own canvas: the table of the 19 effects with their texts, the
 // HTML of the settings model, what a saved choice means) with plain data, no browser.   node tools/canvas-video-test.mjs
 import assert from 'node:assert/strict';
 import { EFFECT_NAMES } from '../web/effect-shaders.js';
 import { EFFECT_CHOICES, brightnessOf, canvasVideoModel, effectOf } from '../web/canvas-video.js';
 
-const CELLS_SENTENCE = 'At Full size a cell of the picture is one screen pixel and this shows little; a smaller Picture size shows it.';
+const CELLS_SENTENCE = 'At 1x a cell of the picture is one screen pixel and this shows little; a smaller Scale shows it.';
 const count = (text, part) => text.split(part).length - 1;
 
 const tests = {
@@ -46,22 +46,22 @@ const tests = {
     for (const group of ['CRT', 'LCD and handhelds', 'Colour', 'Image']) assert.ok(effect.includes(`<optgroup label="${group}"`), group);
     assert.match(html, /id="brightness" type="range" min="50" max="200" step="5" value="100" data-default="100"/);
   },
-  'the picture size list is Full, Half, Third, Quarter, and the smaller ones say how many screen pixels a cell is': () => {
+  'the Scale list is 1x, 0.5x, 0.33x, 0.25x, and the smaller ones say how many screen pixels a cell is': () => {
     const html = canvasVideoModel({ picture: true });
     const size = html.slice(html.indexOf('id="picturesize"'), html.indexOf('</select>', html.indexOf('id="picturesize"')));
-    assert.deepEqual([...size.matchAll(/<option value="(\d)"[^>]*>([^<]*)</g)].map((m) => [m[1], m[2]]), [['1', 'Full'], ['2', 'Half'], ['3', 'Third'], ['4', 'Quarter']]);
+    assert.deepEqual([...size.matchAll(/<option value="(\d)"[^>]*>([^<]*)</g)].map((m) => [m[1], m[2]]), [['1', '1x'], ['2', '0.5x'], ['3', '0.33x'], ['4', '0.25x']]);
     for (const n of [2, 3, 4]) assert.match(size, new RegExp(`value="${n}"[^>]*data-help="[^"]*${n} screen pixels`), String(n));
   },
-  'a game with no Picture size says nothing of it in the effects, and one with it does': () => {
+  'a game with no Scale says nothing of it in the effects, and one with it does': () => {
     const WINDOW_SENTENCE = 'At the size of the window a cell of the picture is one screen pixel and this shows little.';
     const without = canvasVideoModel({ picture: false }), withSize = canvasVideoModel({ picture: true });
-    assert.ok(!/Picture size|smaller picture|smaller Picture/i.test(without), 'no mention of a size');
+    assert.ok(!/\bScale\b|smaller picture/i.test(without), 'no mention of a size');
     assert.equal(count(without, WINDOW_SENTENCE), 13, 'the effects that draw cells end with the sentence for the window');   // (7 of the CRT group, 6 of LCD and handhelds)
     assert.equal(count(withSize, CELLS_SENTENCE), 13);
     assert.equal(count(withSize, WINDOW_SENTENCE), 0);
     for (const c of EFFECT_CHOICES) assert.ok(c.what && c.help.startsWith(c.what), c.value);
   },
-  'a game that cannot take a size has no Picture size control': () => {
+  'a game that cannot take a size has no Scale control': () => {
     const html = canvasVideoModel({ picture: false });
     assert.equal(count(html, 'picturesize'), 0);
     assert.equal(count(html, 'id="effect"'), 1);
@@ -94,13 +94,13 @@ tests['choosing a first effect downloads display.js, effect-shaders.js and pictu
 // ---- what a game can ask for besides the picture size: an Aspect ratio, a Renderer to show, a Frame rate, its own Brightness and Gamma
 const select = (html, id) => html.slice(html.indexOf(`id="${id}"`), html.indexOf('</select>', html.indexOf(`id="${id}"`)));
 const optionsOf = (text) => [...text.matchAll(/<option value="([^"]*)"[^>]*>([^<]*)</g)].map((m) => [m[1], m[2]]);
-tests['the Aspect ratio control is there only for a game that asks for it: a select of Stretch to fill, 4:3 (original), 16:10, 16:9 and 21:9, each with a help'] = () => {
+tests['the Aspect ratio control is there only for a game that asks for it: a select of 4:3 (original), 16:10, 16:9, 21:9 and Stretch to fill, each with a help'] = () => {
   assert.equal(count(canvasVideoModel({ picture: true }), 'id="shape"'), 0);
   const html = canvasVideoModel({ picture: true, aspect: true });
   assert.equal(count(html, 'id="shape"'), 1);
   assert.match(html, /<select id="shape" aria-label="Aspect ratio">/);
   const shape = select(html, 'shape');
-  assert.deepEqual(optionsOf(shape), [['fill', 'Stretch to fill'], ['4:3', '4:3 (original)'], ['16:10', '16:10'], ['16:9', '16:9'], ['21:9', '21:9']]);
+  assert.deepEqual(optionsOf(shape), [['4:3', '4:3 (original)'], ['16:10', '16:10'], ['16:9', '16:9'], ['21:9', '21:9'], ['fill', 'Stretch to fill']]);
   assert.equal(count(shape, 'data-help="'), 5);
 };
 tests['the Renderer is a select that cannot be changed, with the name of what draws, when a game says it'] = () => {
@@ -116,6 +116,10 @@ tests['the Frame rate is a select of the choices that a game gives, each with it
   assert.match(html, /<select id="smooth" aria-label="Frame rate" data-default="60">/);
   assert.deepEqual(optionsOf(select(html, 'smooth')), [['0', 'Display rate'], ['60', '60 fps'], ['30', '30 fps']]);
   assert.ok(html.includes('<option value="60" data-help="Sixty a second at most.">60 fps</option>'));
+  // the choice that follows the screen is marked (the shell puts the rate of the screen in its name), and the others are not
+  const marked = canvasVideoModel({ picture: true, frameRate: { choices: [{ ...choices[1] }, { ...choices[2] }, { ...choices[0], display: true }], dflt: '0' } });
+  assert.equal(count(marked, 'data-display'), 1);
+  assert.ok(marked.includes('<option value="0" data-help="As fast as your screen." data-display>Display rate</option>'));
 };
 tests['a game with its own Brightness and Gamma gets sliders from 0 to 100 at the defaults it says, and no brightness of 50 to 200 (the filter)'] = () => {
   const html = canvasVideoModel({ picture: true, light: { brightness: { dflt: 0 }, gamma: { dflt: 58 } } });

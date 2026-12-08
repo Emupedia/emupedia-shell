@@ -1,4 +1,4 @@
-// Checks web/picture-size.js (the size a game that draws its own canvas is asked to draw at, from the frame's box and the Picture size choice) with plain numbers, no
+// Checks web/picture-size.js (the size a game that draws its own canvas is asked to draw at, from the frame's box and the Scale choice) with plain numbers, no
 // browser.   node tools/picture-size-test.mjs
 import assert from 'node:assert/strict';
 import { PICTURE_DIVISORS, divisorOf, pictureSize, watchPixelRatio } from '../web/picture-size.js';

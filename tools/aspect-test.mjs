@@ -5,8 +5,8 @@ import { ASPECT_CHOICES, aspectOf, fitBox, nextAspect, ratioOf } from '../web/as
 
 const tests = {
   'the choices are Stretch to fill, 4:3 (original), 16:10, 16:9 and 21:9, each with a label and a help': () => {
-    assert.deepEqual(ASPECT_CHOICES.map((c) => c.id), ['fill', '4:3', '16:10', '16:9', '21:9']);
-    assert.deepEqual(ASPECT_CHOICES.map((c) => c.label), ['Stretch to fill', '4:3 (original)', '16:10', '16:9', '21:9']);
+    assert.deepEqual(ASPECT_CHOICES.map((c) => c.id), ['4:3', '16:10', '16:9', '21:9', 'fill']);                       // (Stretch to fill last, as in Raptor's list)
+    assert.deepEqual(ASPECT_CHOICES.map((c) => c.label), ['4:3 (original)', '16:10', '16:9', '21:9', 'Stretch to fill']);
     for (const c of ASPECT_CHOICES) assert.ok(c.help.length > 20, c.id);
   },
   'a saved choice is one of them, and Stretch to fill for anything else': () => {
