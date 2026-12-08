@@ -5,13 +5,16 @@
 //   await chrome.navigate(site.url);
 //
 // The Chrome has a profile of its own, no sound, the autoplay rules off, and a pointer lock that does nothing (a check must never take the mouse of the person
-// running it).  CHROME in the environment names another executable.
+// running it).  CHROME in the environment names another executable.  A Chrome with a window (headless: false) is started on a desktop object of its own on Windows
+// (start-on-desktop.ps1): it is not on the screen of the person running the check and cannot take their keyboard focus, which a window of Chrome that is kept in front does every few
+// seconds.  SHELL_CHECKS_SAME_DESKTOP=1 in the environment starts it on their desktop instead, to look at it.
 
 import { spawn, execSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const CHROME = process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -41,14 +44,36 @@ export function serveFolder(folder, port = 0, virtual = {}) {
   }));
 }
 
-/** Starts Chrome and connects to its page.  headless: 'new', 'old' or false for a window.  args are more Chrome switches. */
+/** Starts a program on a desktop object of its own (Windows) and answers what a started process is here: { pid, stderr, kill() }. */
+function startOnOwnDesktop(exe, args, desktop) {
+  const script = fileURLToPath(new URL('./start-on-desktop.ps1', import.meta.url));
+  return new Promise((resolve, reject) => {
+    const ps = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script], {
+      env: { ...process.env, SHELL_CHECKS_EXE: exe, SHELL_CHECKS_ARGS: JSON.stringify(args), SHELL_CHECKS_DESKTOP: desktop }, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
+    });
+    let out = '', err = '';
+    ps.stdout.on('data', (chunk) => { out += chunk; });
+    ps.stderr.on('data', (chunk) => { err += chunk; });
+    ps.on('close', () => {
+      const found = /PID=(\d+)/.exec(out);
+      if (!found) return reject(new Error(`Chrome could not be started on a desktop of its own: ${err.slice(0, 500)}`));
+      const pid = Number(found[1]);
+      resolve({ pid, stderr: { on() { /* the output of a process that is not ours is not ours to read */ } }, kill() { try { execSync(`taskkill /PID ${pid} /T /F`, { stdio: 'ignore' }); } catch { /* gone */ } } });
+    });
+  });
+}
+
+/** Starts Chrome and connects to its page.  headless: 'new', 'old' or false for a window (on a desktop of its own on Windows, see above).  args are more Chrome switches. */
 export async function launchChrome({ port = 9333, profile, headless = 'new', args = [] } = {}) {
   const dir = profile || fs.mkdtempSync(path.join(os.tmpdir(), 'shell-chrome-'));
-  const process_ = spawn(CHROME, [
+  const chromeArgs = [
     ...(headless ? [`--headless=${headless}`] : []), `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, '--mute-audio',
     '--autoplay-policy=no-user-gesture-required', '--no-first-run', '--no-default-browser-check', '--disable-background-timer-throttling',
     '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--window-size=1280,800', ...args, 'about:blank',
-  ], { stdio: ['ignore', 'ignore', 'pipe'] });
+  ];
+  const process_ = !headless && process.platform === 'win32' && !process.env.SHELL_CHECKS_SAME_DESKTOP
+    ? await startOnOwnDesktop(CHROME, chromeArgs, `shell-checks-${port}`)
+    : spawn(CHROME, chromeArgs, { stdio: ['ignore', 'ignore', 'pipe'] });
   let stderr = '';
   process_.stderr.on('data', (chunk) => { stderr += chunk; });
 
