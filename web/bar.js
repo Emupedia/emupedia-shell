@@ -1236,6 +1236,10 @@ const ICON_OF = {
   'About Emupedia': 'emupedia', 'How to play': 'book',
   ...menu.icons,
 };
+// The Game section has the icon of the game's own About row when the game names one (menu.icons: Half-Life's lambda, Raptor's plane), and the generic one, the invader, only for a game that
+// names none (or one that is not in the table). A game that names an icon for Game itself has that.
+const aboutIcon = about.label && menu.icons?.[about.label];
+if (!menu.icons?.Game && aboutIcon && ICON[aboutIcon]) ICON_OF.Game = aboutIcon;
 function iconNode(item) {
   if (item.kind === 'opt' || item.kind === 'info') return null;
   const name = item.icon || ICON_OF[item.label];

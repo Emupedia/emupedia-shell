@@ -1098,6 +1098,27 @@ checks['a game can name an icon of the table for a row of its own: the About row
   const named = await aboutIcon({ 'About G': 'jet' }), plain = await aboutIcon({});
   if (JSON.stringify(named) !== JSON.stringify([['About G', 'M12 2.5l1.8 '], ['About Emupedia', named[1][1]]]) || !named[1][1] || plain[0][1] !== null) throw new Error(`named ${JSON.stringify(named)}, plain ${JSON.stringify(plain)}`);
 };
+checks['the Game section has the icon of the game\'s About row when the game names one, the generic invader when it names none (or one the table lacks), and what the game names for Game itself first'] = async () => {
+  const gameIcon = async (icons) => {
+    await fresh();
+    await chrome.evaluate(`window.__icons = ${JSON.stringify(icons)};` + BUILD_BAR);
+    return chrome.evaluate(`(async () => {
+      ${ROWS}
+      const d = (row) => row?.querySelector('.ico svg path')?.getAttribute('d')?.slice(0, 12) ?? null;
+      document.querySelector('#b-settings').click();
+      await wait(500);
+      const top = d([...document.querySelectorAll('#bar-panel .prow')].find((e) => e.querySelector('.rl').textContent.trim() === 'Game'));
+      await open('Game');
+      return [top, d(document.querySelector('#bar-panel .prow.back'))];
+    })()`);
+  };
+  const JET = 'M12 2.5l1.8 ', INVADER = 'M5.35 4.4h1.', LAMBDA = 'M6.9 2.5V5.5';
+  const named = await gameIcon({ 'About G': 'jet' }), plain = await gameIcon({}), lacking = await gameIcon({ 'About G': 'nosuchicon' }), own = await gameIcon({ 'About G': 'jet', Game: 'lambda' });
+  const want = (d) => JSON.stringify([d, d]);
+  if (JSON.stringify(named) !== want(JET) || JSON.stringify(plain) !== want(INVADER) || JSON.stringify(lacking) !== want(INVADER) || JSON.stringify(own) !== want(LAMBDA)) {
+    throw new Error(`named ${JSON.stringify(named)}, plain ${JSON.stringify(plain)}, lacking ${JSON.stringify(lacking)}, own ${JSON.stringify(own)}`);
+  }
+};
 checks['the Aspect ratio, Widescreen filler and Master rows show the drawing of their buttons, and no other row of their lists has the same'] = async () => {
   await fresh();
   await chrome.evaluate(MAKE_ASPECT_SHELL());
