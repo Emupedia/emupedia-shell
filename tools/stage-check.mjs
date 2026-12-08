@@ -838,6 +838,41 @@ checks['Export data with nothing to export says so and downloads nothing, and wi
   const some = await exportData('[{ name: "a/b.txt", bytes: new Uint8Array([1, 2, 3]) }]');
   if (!/nothing to export/i.test(none.toast) || !none.shown || none.downloads !== 0 || some.downloads !== 1) throw new Error(`none ${JSON.stringify(none)}, some ${JSON.stringify(some)}`);
 };
+// ---- the frame counter of a game with its own canvas counts the pictures that the game draws (native.js), not the ticks of the browser: a game that is limited to 60 shows 60 on a screen of 144
+const FPS_GAME = (every) => `(async () => {
+  localStorage.clear();
+  const { createCanvasShell } = await import('/web/canvas-shell.js');
+  window.__shell = createCanvasShell({ id: 't', canvas: document.getElementById('g'), stage: { label: 'Game' }, sdl: false });
+  window.__shell.show();
+  window.__shell.start();
+  // the game makes its context after the shell is made, as an engine does when it starts, and draws on every ${every}th tick of the browser
+  const gl = document.getElementById('g').getContext('webgl2');
+  const buffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1]), gl.STATIC_DRAW);
+  window.__ticks = 0; window.__drawn = 0;
+  const tick = () => { window.__ticks++; if (window.__ticks % ${every} === 0) { gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLES, 0, 0); window.__drawn++; } requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+})()`;
+checks['the frame counter of a game with its own canvas counts the pictures the game draws, not the ticks of the browser'] = async () => {
+  const run = async (every) => {
+    await fresh();
+    await chrome.evaluate(FPS_GAME(every));
+    await sleep(3500);
+    return chrome.evaluate(`({ shown: parseInt(document.getElementById('fps').textContent, 10), ticks: window.__ticks, drawn: window.__drawn })`);
+  };
+  const all = await run(1), third = await run(3);
+  const rate = all.ticks / 3.5;                                                     // (ticks of the browser a second, about, as the page ran)
+  if (!(all.shown > rate * 0.7) || !(third.shown > rate * 0.2 && third.shown < rate * 0.5)) throw new Error(`every tick: ${JSON.stringify(all)}, every third: ${JSON.stringify(third)}, about ${rate.toFixed(0)} ticks a second`);
+};
+checks['a game that has drawn nothing yet shows no frame rate to speak of, and the counter does not break when its canvas has no context'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_SHELL(false));
+  await sleep(1800);
+  const text = await chrome.evaluate(`document.getElementById('fps').textContent`);
+  if (!/^\d+ fps$/.test(text.trim()) && text.trim() !== '') throw new Error(`got ${JSON.stringify(text)}`);
+};
+
 // ---- a canvas game with an Aspect ratio, a Renderer, a Frame rate and its own Brightness and Gamma (canvas-video.js, aspect.js): the rows, the shape of the picture, the filler
 const MAKE_ASPECT_SHELL = (prefs = {}) => `(async () => {
   localStorage.clear();
