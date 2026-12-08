@@ -1399,6 +1399,21 @@ checks['Import data gives the limits of the game to the ZIP reader: a file over 
   })()`);
   if (got.read !== 0 || got.alerts.length !== 1 || !/q\.sav is too large/.test(got.alerts[0])) throw new Error(`got ${JSON.stringify(got)}`);
 };
+checks['a canvas game fills its frame in fullscreen, whatever the shape of the picture in its canvas is: a canvas that has not caught up with the new size is stretched, not taller than the screen'] = async () => {
+  await fresh();
+  await chrome.evaluate(SYNTH(640, 480));                                     // (a 4:3 picture, in a window that is wider: the shape the game's canvas has until the game has taken the new size)
+  const got = await chrome.evaluate(`(() => {
+    const frame = document.getElementById('frame'), canvas = document.getElementById('g');
+    frame.style.cssText = '';
+    const rect = (e) => { const b = e.getBoundingClientRect(); return [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)]; };
+    const windowed = { frame: rect(frame), canvas: rect(canvas) };
+    frame.classList.add('browser-full');
+    return { windowed, full: { frame: rect(frame), canvas: rect(canvas) }, inner: [innerWidth, innerHeight] };
+  })()`);
+  if (JSON.stringify(got.full.canvas) !== JSON.stringify(got.full.frame) || got.full.frame[2] !== got.inner[0] || got.full.frame[3] !== got.inner[1]) {
+    throw new Error(`in fullscreen the frame is ${JSON.stringify(got.full.frame)} and the canvas ${JSON.stringify(got.full.canvas)} of a window ${JSON.stringify(got.inner)}`);
+  }
+};
 checks['with an effect on the game still gets the pointer and the focus: the display is no target and the game\'s canvas takes the focus'] = async () => {
   await fresh();
   await chrome.evaluate(SYNTH(640, 480));
