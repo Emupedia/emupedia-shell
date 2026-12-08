@@ -90,6 +90,43 @@ tests['choosing a first effect downloads display.js, effect-shaders.js and pictu
   assert.ok(!closure('effect-shaders.js').some((f) => /scaler|lq-table|hqx-table/.test(f)));
 };
 
+
+// ---- what a game can ask for besides the picture size: an Aspect ratio, a Renderer to show, a Frame rate, its own Brightness and Gamma
+const select = (html, id) => html.slice(html.indexOf(`id="${id}"`), html.indexOf('</select>', html.indexOf(`id="${id}"`)));
+const optionsOf = (text) => [...text.matchAll(/<option value="([^"]*)"[^>]*>([^<]*)</g)].map((m) => [m[1], m[2]]);
+tests['the Aspect ratio control is there only for a game that asks for it: a select of Stretch to fill, 4:3 (original), 16:10, 16:9 and 21:9, each with a help'] = () => {
+  assert.equal(count(canvasVideoModel({ picture: true }), 'id="shape"'), 0);
+  const html = canvasVideoModel({ picture: true, aspect: true });
+  assert.equal(count(html, 'id="shape"'), 1);
+  assert.match(html, /<select id="shape" aria-label="Aspect ratio">/);
+  const shape = select(html, 'shape');
+  assert.deepEqual(optionsOf(shape), [['fill', 'Stretch to fill'], ['4:3', '4:3 (original)'], ['16:10', '16:10'], ['16:9', '16:9'], ['21:9', '21:9']]);
+  assert.equal(count(shape, 'data-help="'), 5);
+};
+tests['the Renderer is a select that cannot be changed, with the name of what draws, when a game says it'] = () => {
+  assert.equal(count(canvasVideoModel({ picture: true }), 'id="renderer"'), 0);
+  const html = canvasVideoModel({ picture: true, renderer: 'WebGL 2 <test>' });
+  assert.match(html, /<select id="renderer" aria-label="Renderer" disabled data-readonly="true">/);
+  assert.deepEqual(optionsOf(select(html, 'renderer')), [['renderer', 'WebGL 2 &lt;test&gt;']]);        // (the name is text: nothing in it is HTML)
+};
+tests['the Frame rate is a select of the choices that a game gives, each with its help, and the default is the one chosen'] = () => {
+  assert.equal(count(canvasVideoModel({ picture: true }), 'id="smooth"'), 0);
+  const choices = [{ value: '0', label: 'Display rate', help: 'As fast as your screen.' }, { value: '60', label: '60 fps', help: 'Sixty a second at most.' }, { value: '30', label: '30 fps', help: 'Thirty.' }];
+  const html = canvasVideoModel({ picture: true, frameRate: { choices, dflt: '60' } });
+  assert.match(html, /<select id="smooth" aria-label="Frame rate" data-default="60">/);
+  assert.deepEqual(optionsOf(select(html, 'smooth')), [['0', 'Display rate'], ['60', '60 fps'], ['30', '30 fps']]);
+  assert.ok(html.includes('<option value="60" data-help="Sixty a second at most.">60 fps</option>'));
+};
+tests['a game with its own Brightness and Gamma gets sliders from 0 to 100 at the defaults it says, and no brightness of 50 to 200 (the filter)'] = () => {
+  const html = canvasVideoModel({ picture: true, light: { brightness: { dflt: 0 }, gamma: { dflt: 58 } } });
+  assert.equal(count(html, 'id="brightness"'), 1);
+  assert.match(html, /id="brightness" type="range" min="0" max="100" step="1" value="0" data-default="0" aria-label="Brightness"/);
+  assert.match(html, /id="gamma" type="range" min="0" max="100" step="1" value="58" data-default="58" aria-label="Gamma"/);
+  assert.ok(!html.includes('min="50" max="200"'));
+  // (a game without them keeps the filter, and no gamma)
+  assert.equal(count(canvasVideoModel({ picture: true }), 'id="gamma"'), 0);
+};
+
 let failed = 0;
 for (const [name, run] of Object.entries(tests)) {
   try { run(); console.log(`ok    ${name}`); } catch (e) { failed++; console.log(`FAIL  ${name}\n${e.message}`); }
