@@ -132,7 +132,12 @@ export async function launchChrome({ port = 9333, profile, headless = 'new', arg
     async close() {
       try { socket.close(); } catch { /* gone */ }
       try { execSync(`taskkill /PID ${process_.pid} /T /F`, { stdio: 'ignore' }); } catch { try { process_.kill(); } catch { /* gone */ } }
-      if (!profile) { await sleep(300); try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* Chrome still holds a file: the temporary folder stays */ } }
+      if (!profile) {
+        // the processes of Chrome let go of their files a little after the kill, and a page of a real game leaves 200 to 350 MB in the profile (the game's files, in IndexedDB): a folder that cannot be
+        // removed yet is tried again for five seconds (55 of them, left behind by checks that ran, filled a disk)
+        await sleep(300);
+        try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); } catch { /* still held after five seconds: the temporary folder stays */ }
+      }
     },
   };
 }
