@@ -881,12 +881,12 @@ checks['a canvas game with an Aspect ratio, a Renderer, a Frame rate and its own
     await wait(500);
     await open('Video');
     const list = [...document.querySelectorAll('#bar-panel .prow, #bar-panel .prange')].filter((e) => !e.classList.contains('back'));
-    return list.map((e) => ({ label: (e.querySelector('.rl') || e).textContent.trim(), value: e.querySelector('.rv')?.textContent.trim() ?? '', disabled: e.getAttribute('aria-disabled') === 'true' }));
+    return list.map((e) => ({ label: (e.querySelector('.rl') || e).textContent.trim(), value: e.querySelector('.rv')?.textContent.trim() ?? '', disabled: e.getAttribute('aria-disabled') === 'true', icon: !!e.querySelector('.ico svg') }));
   })()`);
   const labels = got.map((r) => r.label);
   const renderer = got.find((r) => r.label === 'Renderer'), rate = got.find((r) => r.label === 'Frame rate'), shape = got.find((r) => r.label === 'Aspect ratio');
   if (JSON.stringify(labels) !== JSON.stringify(['Renderer', 'Frame rate', 'Aspect ratio', 'Picture size', 'Effects', 'Brightness', 'Gamma'])
-    || renderer.value !== 'WebGL 2' || !renderer.disabled || rate.value !== 'Display rate' || shape.value !== 'Stretch to fill') {
+    || renderer.value !== 'WebGL 2' || !renderer.disabled || rate.value !== 'Display rate' || shape.value !== 'Stretch to fill' || got.some((r) => !r.icon)) {       // (every row has its icon, as in Raptor's list)
     throw new Error(`got ${JSON.stringify(got)}`);
   }
 };
