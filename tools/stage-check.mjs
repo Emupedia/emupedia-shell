@@ -123,7 +123,7 @@ const BUILD_BAR = `(async () => {
   // a Game section that has the data rows, to try Export data with an answer that is a promise
   window.__files = async () => [{ name: 'save.bin', bytes: new Uint8Array([1, 2, 3]) }];
   createBar(core, {
-    menu: { sound: v.sound, game: { value: () => 'x', help: 'h', rows: (d, ui) => ui.dataRows(d) } },
+    menu: { sound: v.sound, game: { value: () => 'x', help: 'h', rows: (d, ui) => ui.dataRows(d) }, icons: window.__icons ?? {} },
     about: { label: 'About G', help: 'h' },
     data: { available: () => true, files: window.__files, importable: () => false, read: async () => ({ lines: [], parts: {} }), apply: async () => {} },
   });
@@ -222,6 +222,7 @@ const BUILD_KEYS = `(async () => {
   if (window.__withMouse) window.__bindings.MOUSE1 = '+use';
   if (window.__wheel) Object.assign(window.__bindings, { MOUSE2: '+jump', MWHEELUP: '+forward' });
   if (window.__clusters) Object.assign(window.__bindings, { s: '+back', DOWNARROW: '+back', a: '+moveleft', LEFTARROW: '+left', d: '+moveright', RIGHTARROW: '+right', q: '+forward' });
+  if (window.__turnKeys) Object.assign(window.__bindings, { ',': '+left', '.': '+right' });
   window.__ready = !window.__notReady;
   const keys = {
     actions: [
@@ -233,7 +234,7 @@ const BUILD_KEYS = `(async () => {
     slots: 2, live: true,
     ...(window.__withMouse ? { mouse: { buttons: [{ key: 'MOUSE1', label: 'Left button' }, { key: 'MOUSE2', label: 'Right button' }, ...(window.__wheel ? [{ key: 'MOUSE3', label: 'Middle button' }, { key: 'MWHEELUP', label: 'Wheel up' }, { key: 'MWHEELDOWN', label: 'Wheel down' }] : [])] } } : {}),
     available: () => window.__ready,
-    ...(window.__noCode ? {} : { code: (k) => ({ w: 'KeyW', UPARROW: 'ArrowUp', SPACE: 'Space', e: 'KeyE', q: 'KeyQ', s: 'KeyS', a: 'KeyA', d: 'KeyD', DOWNARROW: 'ArrowDown', LEFTARROW: 'ArrowLeft', RIGHTARROW: 'ArrowRight' }[k] ?? '') }),
+    ...(window.__noCode ? {} : { code: (k) => ({ w: 'KeyW', UPARROW: 'ArrowUp', SPACE: 'Space', e: 'KeyE', q: 'KeyQ', s: 'KeyS', a: 'KeyA', d: 'KeyD', DOWNARROW: 'ArrowDown', LEFTARROW: 'ArrowLeft', RIGHTARROW: 'ArrowRight', ',': 'Comma', '.': 'Period' }[k] ?? '') }),
     fromEvent: (e) => (e.code === 'F11' ? { refused: 'F11 belongs to the browser.' } : { key: e.key.length === 1 ? e.key.toLowerCase() : e.code }),
     label: (k) => k.toUpperCase(),
     read: () => ({ ...window.__bindings }),
@@ -255,7 +256,8 @@ const BUILD_KEYS = `(async () => {
     const pick = (id, arrows) => { const k = kit.keysOf(id).find((x) => arrow(x) === arrows); return k ? [id, k] : null; };
     const set = (arrows, left, right) => { const e = { up: pick('+forward', arrows), down: pick('+back', arrows), left: pick(left, arrows), right: pick(right, arrows) }; return Object.values(e).some(Boolean) ? kit.cluster(e) : ''; };
     const wasd = set(false, '+moveleft', '+moveright'), arrows = set(true, '+left', '+right');
-    return (wasd ? kit.row(wasd, 'WASD') : '') + (arrows ? kit.row(arrows, 'Arrows') : '');
+    const turns = window.__turnKeys ? [pick('+left', false), pick('+right', false)] : [];             // (a pair of keys, drawn with kit.caps: not a cluster)
+    return (wasd ? kit.row(wasd, 'WASD') : '') + (arrows ? kit.row(arrows, 'Arrows') : '') + (turns.some(Boolean) ? kit.row(kit.caps(turns), 'Turn') : '');
   };
   const howTo = { ...(window.__howTo ? { more: () => '' } : {}), ...(window.__clusters ? { keyboard: clusters } : {}), ...(window.__note ? { mouseNote: 'Move the mouse to look around.' } : {}) };
   createBar(core, { keys, about: { label: 'About G', help: 'h' }, ...(Object.keys(howTo).length ? { menu: { howTo } } : {}) });
@@ -741,6 +743,19 @@ checks['How to play of a game that draws its movement as clusters has them in a 
     throw new Error(`got ${JSON.stringify(got.sections.map((s) => [s.title, simple(s.rows)]))}`);
   }
 };
+checks['a game can draw keys of its own choice with the kit (kit.caps): they are pictures in the Keyboard section and are not listed again under their group'] = async () => {
+  await fresh();
+  await chrome.evaluate('window.__clusters = true; window.__turnKeys = true;' + BUILD_KEYS);
+  const got = await chrome.evaluate(HOW_TO_PLAY);
+  const keyboard = got.sections.find((s) => s.title === 'Keyboard'), movement = got.sections.find((s) => s.title === 'Movement');
+  const simple = (rows) => rows.map((r) => ({ caps: r.caps, what: r.what }));
+  // (the comma and the period turn, and were not in a cluster: they are the row Turn, with the pictures of Comma and Period, and the Movement list has only what none of the rows drew)
+  const wantTurn = { caps: ['img:,', 'img:.'], what: 'Turn' };
+  if (!keyboard || JSON.stringify(simple(keyboard.rows).at(-1)) !== JSON.stringify(wantTurn) || keyboard.rows.length !== 3
+    || JSON.stringify(simple(movement.rows)) !== JSON.stringify([{ caps: ['img:W'], what: 'Move forward' }, { caps: ['img:SPACE'], what: 'Jump' }])) {
+    throw new Error(`got ${JSON.stringify(got.sections.map((s) => [s.title, simple(s.rows)]))}`);
+  }
+};
 checks['a place of a cluster with no key is blank, and a cluster with no key at all has no row'] = async () => {
   await fresh();
   await chrome.evaluate('window.__clusters = true;' + BUILD_KEYS);
@@ -1069,9 +1084,19 @@ checks['the icons of the rows that have a button in the game bar are the drawing
   const bad = BUTTON_ROWS.filter(([id, name, label]) => button(id) !== icon(name) || (label !== 'Master' && !named(label, name)));
   if (bad.length) throw new Error(`not the button's drawing: ${bad.map((b) => b[2]).join(', ')}`);
 };
-checks['the Game section has a generic game icon, a pixel invader, and neither the plane of the first game that had one nor a die (which says chance)'] = async () => {
+checks['the Game section has a generic game icon, a pixel invader, and neither the plane of the first game that had one nor a die (which says chance); the plane stays in the table, for the game that names it'] = async () => {
   const bar = fs.readFileSync(path.join(root, 'web', 'bar.js'), 'utf8');
-  if (!/'Game': 'invader'/.test(bar) || !/^  invader: '/m.test(bar) || /^  jet: '/m.test(bar) || /^  dice: '/m.test(bar)) throw new Error('the Game row has no invader, or the plane or the die is still there');
+  if (!/'Game': 'invader'/.test(bar) || !/^  invader: '/m.test(bar) || /'Game': 'jet'/.test(bar) || /^  dice: '/m.test(bar)) throw new Error('the Game row has no invader, or the plane or the die is its icon');
+  if (!/^  jet: '/m.test(bar)) throw new Error('the plane is not in the table of icons: Raptor names it for its About row');
+};
+checks['a game can name an icon of the table for a row of its own: the About row of the game gets the plane when the game says so, and has none when it does not'] = async () => {
+  const aboutIcon = async (icons) => {
+    await fresh();
+    await chrome.evaluate(`window.__icons = ${JSON.stringify(icons)};` + BUILD_BAR);
+    return chrome.evaluate(`(async () => { ${ROWS} document.querySelector('#b-settings').click(); await wait(500); await open('About'); return [...document.querySelectorAll('#bar-panel .prow')].filter((e) => !e.classList.contains('back')).map((e) => [e.querySelector('.rl').textContent.trim(), e.querySelector('.ico svg path')?.getAttribute('d')?.slice(0, 12) ?? null]); })()`);
+  };
+  const named = await aboutIcon({ 'About G': 'jet' }), plain = await aboutIcon({});
+  if (JSON.stringify(named) !== JSON.stringify([['About G', 'M12 2.5l1.8 '], ['About Emupedia', named[1][1]]]) || !named[1][1] || plain[0][1] !== null) throw new Error(`named ${JSON.stringify(named)}, plain ${JSON.stringify(plain)}`);
 };
 checks['the Aspect ratio, Widescreen filler and Master rows show the drawing of their buttons, and no other row of their lists has the same'] = async () => {
   await fresh();

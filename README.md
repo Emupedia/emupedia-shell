@@ -185,7 +185,7 @@ screen says so. Esc leaves the wait, and Leave this key empty clears the row.
 **How to play** of a game with a provider is drawn from it when the view opens, so it shows the bindings as they are, laid out as Raptor's is: a Mouse section with a picture of the mouse, each button in
 the colour of what it does (a colour goes to an action, the first four in the order of the buttons; a button that does nothing is grey; the wheel colours the middle part when the middle
 button does nothing) and a list of the buttons that do something with the same coloured dots, and the game's note under it (`bar.menu.howTo.mouseNote`, HTML); a Keyboard section with what the game
-draws itself (`bar.menu.howTo.keyboard(kit)` answers rows: `kit.keysOf(action)` the keys now bound to an action, `kit.cluster({ up, down, left, right })` four places of `[action, key]` or nothing
+draws itself (`bar.menu.howTo.keyboard(kit)` answers rows: `kit.keysOf(action)` the keys now bound to an action, `kit.caps([[action, key], ...])` keys side by side as pictures (a place with none is left out), `kit.cluster({ up, down, left, right })` four places of `[action, key]` or nothing
 drawn as the arrow keys of a keyboard, `kit.row(caps, text)`, `kit.capCode`, `kit.capText`; a pair of an action and a key that a cluster drew is not listed again below); then a section for each group
 of the actions, a row for each action that has a key left (the key pictures of `web/keys/` where `code(key)` gives the code of a key, a text key where not; a mouse button is in the Mouse section and
 not among the keys); what the game adds through `bar.menu.howTo.more(kit)` (HTML; `kit` has `capCode`, `capText`, `row` and `touchOff`, true when Show controls says never); and a page section: F11,
