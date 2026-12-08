@@ -5,17 +5,21 @@
 >
 > **EmuShell was made with AI, from the first line to the last.** The page and its menus, the renderers, the ports of the pixel-art scalers, the keyboard, mouse and
 > touch input, the tools and every word of this documentation were written by an AI (Claude, through Claude Code), with a human giving the directions and trying out
-> the results. It was **slopcoded**: it was not written by hand and has not had a human code review. It works in the checks it was given, in the game it was taken
-> from, but read it with that in mind.
+> the results. It was **slopcoded**: it was not written by hand and has not had a human code review. It works in the checks it was given, in the two games that use
+> it, but read it with that in mind.
 >
 > **Not AI work:** the algorithms the scalers are ports of (their authors are in [`native/scalers/NOTICE.md`](native/scalers/NOTICE.md)),
 > `tools/cleanedge-original.glsl`, `tools/sameboy/`, nipplejs (`web/vendor/`), the key drawings (`web/keys/`, see [Licence](#licence)) and the Emupedia logo.
 
 EmuShell is the page around a recompiled game: the picture with its scalers and renderers, the game bar and its settings, keyboard, mouse and touch input. A game
-adds it as a git submodule, gives it its own menu rows, texts and data, and keeps only what is its own. First user:
-[emupedia-game-raptor](https://github.com/Emupedia/emupedia-game-raptor) (Raptor: Call of the Shadows).
+adds it as a git submodule, gives it its own menu rows, texts and data, and keeps only what is its own. Games that use it:
 
-**[Try it live](https://emupedia.net/emupedia-game-raptor/)**: Raptor's shareware episode runs in the browser, with nothing to install.
+- [emupedia-game-raptor](https://github.com/Emupedia/emupedia-game-raptor): Raptor: Call of the Shadows, a DOS game with a 320x200 picture, through `createShell`. The first user.
+- [emupedia-game-half-life1](https://github.com/Emupedia/emupedia-game-half-life1): Half-Life 1, on the Xash3D FWGS engine built to WebAssembly, a game that draws its own canvas,
+  through `createCanvasShell` ([below](#games-with-their-own-canvas)).
+
+**Try it live**, with nothing to install: [Raptor](https://emupedia.net/emupedia-game-raptor/) (its shareware episode) and
+[Half-Life 1](https://emupedia.net/emupedia-game-half-life1/) (its menu has Hazard Course, the Uplink and Day One demos and Half-Life: Retail; Deathmatch is not there yet).
 
 ![EmuShell's settings panel, open at Video, over a running mission](screenshots/settings.png)
 
@@ -26,7 +30,7 @@ along the bottom.*
 
 *On a phone: a virtual joystick wherever the thumb lands, Fire and the game's other buttons at the right, Esc and Pause at the left.*
 
-The pictures show Raptor: Call of the Shadows (shareware), a game by Cygnus Studios published by Apogee; its art is theirs and is not part of EmuShell.
+The pictures show Raptor: Call of the Shadows (shareware), a game by Cygnus Studios published by Apogee; its art is theirs and is not part of EmuShell. Likewise Half-Life is Valve's and its engine here is Xash3D FWGS (after Unkle Mike's Xash3D): neither is part of EmuShell.
 
 Plain ES modules: nothing to build or bundle for the page.
 
@@ -43,6 +47,9 @@ Plain ES modules: nothing to build or bundle for the page.
   runs, closing or reloading the page by accident (Ctrl+W, F5, the cross of the tab) makes the browser ask first; in fullscreen, where Chrome and Edge hand a page
   every shortcut but F11, Ctrl+W does not close it at all. *Ask before closing the page* in the settings turns this off. (A page cannot stop Ctrl+W in an ordinary
   tab: the browser keeps it for itself.)
+- **A game with its own canvas (Half-Life 1):** the same game bar and settings around a game that draws itself and reads its own keyboard and mouse: the game's own
+  volumes, Redefine keyboard keys, Brightness and the screen effects, export and import of saved data, with none of the 320x200 picture code. See
+  [Games with their own canvas](#games-with-their-own-canvas).
 
 ## Using it
 
@@ -120,7 +127,7 @@ Without it the Depixelizing choices run on the page's own thread.
 
 ## Games with their own canvas
 
-`createShell` is for a game with a 320x200 8-bit picture. A game that draws its own canvas and reads its own keyboard and mouse (an Emscripten and SDL2 game such as Half-Life 1)
+`createShell` is for a game with a 320x200 8-bit picture. A game that draws its own canvas and reads its own keyboard and mouse (an Emscripten and SDL2 game: Half-Life 1, in [emupedia-game-half-life1](https://github.com/Emupedia/emupedia-game-half-life1))
 uses `createCanvasShell` from `canvas-shell.js` instead. It builds the same stage, game bar, settings panel and page around the game's canvas, and imports none of the picture,
 scaler, renderer, DOS input or touch code, so the page downloads none of it.
 
