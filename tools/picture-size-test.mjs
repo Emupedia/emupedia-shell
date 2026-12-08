@@ -1,7 +1,7 @@
 // Checks web/picture-size.js (the size a game that draws its own canvas is asked to draw at, from the frame's box and the Scale choice) with plain numbers, no
 // browser.   node tools/picture-size-test.mjs
 import assert from 'node:assert/strict';
-import { PICTURE_DIVISORS, divisorOf, pictureSize, watchPixelRatio } from '../web/picture-size.js';
+import { PICTURE_DIVISORS, divisorOf, pictureResolution, pictureSize, watchPixelRatio } from '../web/picture-size.js';
 
 // a window with a matchMedia that records the queries asked for and lets the test say that one of them changed
 function fakeWindow(ratio) {
@@ -62,6 +62,18 @@ const tests = {
     assert.equal(calls, 0);
     assert.equal(win.queries[0].listeners.size, 0);
     assert.doesNotThrow(() => watchPixelRatio(() => {}, {})());
+  },
+  'the resolution the game draws at is the size it is asked for times its density: 960x540 at 0.5x of a 1920x1080 box, and 1440x810 where the game draws 1.5 pixels for each it is asked for': () => {
+    assert.deepEqual(pictureResolution({ width: 1920, height: 1080, divisor: 2 }), { width: 960, height: 540 });
+    assert.deepEqual(pictureResolution({ width: 1920, height: 1080, divisor: 2, density: 1.5 }), { width: 1440, height: 810 });
+    assert.deepEqual(pictureResolution({ width: 1920, height: 1080, divisor: 3 }), { width: 640, height: 360 });
+    assert.deepEqual(pictureResolution({ width: 1920, height: 1080, divisor: 4 }), { width: 480, height: 270 });
+  },
+  'the resolution is of the size that is asked for (rounded before the density), so it is what the game really draws, and never less than one pixel': () => {
+    // asked: 1264/2 = 632 and 625/2 = 312.5 -> 313; the game draws those times 1.5 (948, 469.5 -> 470)
+    assert.deepEqual(pictureResolution({ width: 1264, height: 625, divisor: 2, density: 1.5 }), { width: 948, height: 470 });
+    assert.deepEqual(pictureResolution({ width: 0, height: 0 }), { width: 1, height: 1 });
+    assert.deepEqual(pictureResolution({ width: 1264, height: 625 }), { width: 1264, height: 625 });
   },
   'a divisor is a number or a string that is one of the four, anything else is Full': () => {
     assert.equal(divisorOf('3'), 3);

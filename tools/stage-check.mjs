@@ -109,7 +109,7 @@ const ROWS = `const rows = () => [...document.querySelectorAll('#bar-panel .prow
     value: e.querySelector('.rv') ? e.querySelector('.rv').textContent.trim() : '',
   }));
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const open = async (label) => { [...document.querySelectorAll('#bar-panel .prow')].find((e) => e.querySelector('.rl').textContent.trim() === label).click(); await wait(400); };
+  const open = async (label) => { [...document.querySelectorAll('#bar-panel .prow')].find((e) => { const t = e.querySelector('.rl').textContent.trim(); return t === label || (t.startsWith(label + ' (') && /\\(\\d+\\u00d7\\d+\\)$/.test(t)); }).click(); await wait(400); };   // (a Scale label may say its resolution: "0.5x (960x540)")
   const back = async () => { document.querySelector('#bar-panel .prow.back').click(); await wait(400); };`;
 const BUILD_BAR = `(async () => {
   const { buildStage } = await import('/web/dom.js');
@@ -1410,12 +1410,12 @@ checks['an import that the game fails, whatever it rejects with, is told to the 
   }
 };
 // a canvas shell for the video controls (canvas-video.js): with a `picture` that records what the game is asked for (window.__asked), or without
-const MAKE_VIDEO_SHELL = (picture, prefs = {}) => `(async () => {
+const MAKE_VIDEO_SHELL = (picture, prefs = {}, density = '') => `(async () => {
   localStorage.clear();
   for (const [key, value] of Object.entries(${JSON.stringify(prefs)})) localStorage.setItem(key, value);
   const { createCanvasShell } = await import('/web/canvas-shell.js');
   window.__asked = [];
-  window.__shell = createCanvasShell({ id: 't', canvas: document.getElementById('g'), stage: { label: 'Game' }, sdl: false${picture ? ', picture: { size: (width, height) => window.__asked.push([width, height]) }' : ''} });
+  window.__shell = createCanvasShell({ id: 't', canvas: document.getElementById('g'), stage: { label: 'Game' }, sdl: false${picture ? `, picture: { size: (width, height) => window.__asked.push([width, height])${density ? `, density: () => ${density}` : ''} }` : ''} });
   window.__shell.show();
   window.__shell.start();
 })()`;
@@ -1513,7 +1513,54 @@ const VIDEO_VALUE = `(async () => {
 checks['the Video row of a canvas game shows its Scale, as the row of a game with a scaler shows the scaler, and its effect when there is one'] = async () => {
   const value = async (picture, prefs) => { await fresh(); await chrome.evaluate(MAKE_VIDEO_SHELL(picture, prefs)); return chrome.evaluate(VIDEO_VALUE); };
   const got = [await value(true, {}), await value(true, { 't.effect': 'crt' }), await value(true, { 't.picturesize': '2' }), await value(true, { 't.effect': 'crt', 't.picturesize': '4' }), await value(false, { 't.effect': 'crt' }), await value(false, {})];
-  if (JSON.stringify(got) !== JSON.stringify(['1x', 'CRT, 1x', '0.5x', 'CRT, 0.25x', 'CRT', ''])) throw new Error(`got ${JSON.stringify(got)}`);
+  // (a Scale in the row says its resolution too, "1x (1280x720)": what is checked here is the words, and the sizes have a check of their own below)
+  const plain = got.map((v) => v.replace(/ \(\d+×\d+\)/, ''));
+  if (JSON.stringify(plain) !== JSON.stringify(['1x', 'CRT, 1x', '0.5x', 'CRT, 0.25x', 'CRT', ''])) throw new Error(`got ${JSON.stringify(got)}`);
+};
+// what the Scale labels should say with the frame's box as it is now: the box in CSS pixels over the divisor, rounded, times the density the game says
+const EXPECT_LABELS = (density = 1) => `(() => { const f = document.getElementById('frame'); return ['1x', '0.5x', '0.33x', '0.25x'].map((name, i) => name + ' (' + Math.round(Math.max(1, Math.round(f.clientWidth / (i + 1))) * ${density}) + '\\u00d7' + Math.round(Math.max(1, Math.round(f.clientHeight / (i + 1))) * ${density}) + ')'); })()`;
+const SCALE_LABELS = `[...document.getElementById('picturesize').options].map((o) => o.textContent)`;
+checks['the Scale labels say the resolution each size gives for the window, change with the window, count the pixels the game draws for each it is asked for, and are plain while there is no box'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_VIDEO_SHELL(true));
+  await chrome.evaluate(`window.__shell.picture.apply()`);
+  await sleep(300);
+  const first = await chrome.evaluate(`({ got: ${SCALE_LABELS}, want: ${EXPECT_LABELS(1)}, shown: (() => { const s = document.getElementById('picturesize'); return s.options[s.selectedIndex].textContent; })() })`);
+  await chrome.evaluate(`document.getElementById('frame').style.width = '700px'`);
+  await sleep(500);
+  const resized = await chrome.evaluate(`({ got: ${SCALE_LABELS}, want: ${EXPECT_LABELS(1)} })`);
+  await chrome.evaluate(`document.getElementById('frame').style.display = 'none'`);
+  await sleep(500);
+  const hidden = await chrome.evaluate(SCALE_LABELS);
+  await fresh();
+  await chrome.evaluate(MAKE_VIDEO_SHELL(true, {}, '1.5'));
+  await chrome.evaluate(`window.__shell.picture.apply()`);
+  await sleep(300);
+  const dense = await chrome.evaluate(`({ got: ${SCALE_LABELS}, want: ${EXPECT_LABELS(1.5)} })`);
+  if (!ask(first.got, first.want) || !/^1x \(\d+×\d+\)$/.test(first.shown) || !ask(resized.got, resized.want) || ask(resized.got, first.got)
+    || !ask(hidden, ['1x', '0.5x', '0.33x', '0.25x']) || !ask(dense.got, dense.want) || ask(dense.got, first.got)) {
+    throw new Error(`first ${JSON.stringify(first)}, resized ${JSON.stringify(resized)}, hidden ${JSON.stringify(hidden)}, dense ${JSON.stringify(dense)}`);
+  }
+};
+checks['the Scale list of the panel shows the resolutions, and choosing one of them by its label with the resolution acts and is kept'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_VIDEO_SHELL(true));
+  await chrome.evaluate(`window.__shell.picture.apply()`);
+  await sleep(300);
+  const listed = await chrome.evaluate(`(async () => {
+    ${ROWS}
+    document.querySelector('#b-settings').click();
+    await wait(500);
+    await open('Video');
+    const video = rows().find((r) => r.label === 'Scale').value;
+    await open('Scale');
+    return { video, list: rows().filter((r) => !r.cls.includes('back') && !r.cls.includes('sep')).map((r) => r.label) };
+  })()`);
+  const want = await chrome.evaluate(EXPECT_LABELS(1));
+  await chrome.evaluate(CHOOSE_AGAIN('0.25x'));
+  await sleep(300);
+  const chose = await chrome.evaluate(`({ asked: window.__asked.slice(), want: ${EXPECT_ASK(4)}, saved: localStorage.getItem('t.picturesize') })`);
+  if (!ask(listed.list, want) || listed.video !== want[0] || chose.asked.length !== 1 || !ask(chose.asked[0], chose.want) || chose.saved !== '4') throw new Error(`listed ${JSON.stringify(listed)}, want ${JSON.stringify(want)}, chose ${JSON.stringify(chose)}`);
 };
 checks['with an effect showing the brightness is on the display and not on the game canvas, and with none it is on the game canvas'] = async () => {
   const filters = `({ game: getComputedStyle(document.getElementById('g')).filter, display: document.querySelector('canvas.display') ? getComputedStyle(document.querySelector('canvas.display')).filter : null })`;

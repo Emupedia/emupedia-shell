@@ -18,6 +18,15 @@ export function pictureSize({ width, height, dpr = 1, divisor = 1 }) {
   return { width: size(width), height: size(height) };
 }
 
+/** The resolution the game really draws at, for the Scale labels: the size it is asked for (pictureSize of the box in CSS pixels over the divisor) times the game's density, the number
+ * of pixels it draws for each one it is asked for (1 for a game that draws what it is asked; a game that draws at device resolution, as the Xash3D engine does, multiplies by the device pixel
+ * ratio itself). Rounded like the game's own canvas, at least one pixel each way. */
+export function pictureResolution({ width, height, density = 1, divisor = 1 }) {
+  const asked = pictureSize({ width, height, divisor });
+  const size = (pixels) => Math.max(1, Math.round(pixels * density));
+  return { width: size(asked.width), height: size(asked.height) };
+}
+
 /** Calls callback() whenever the device pixel ratio changes (the window moved to another screen, the page zoomed): the CSS size of the window may stay the same then, and a
  * ResizeObserver says nothing. Returns a function that stops watching. matchMedia says it for one ratio at a time, so it is asked again for the new one after each change. */
 export function watchPixelRatio(callback, win = globalThis) {

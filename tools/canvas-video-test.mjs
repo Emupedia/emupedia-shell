@@ -2,7 +2,7 @@
 // HTML of the settings model, what a saved choice means) with plain data, no browser.   node tools/canvas-video-test.mjs
 import assert from 'node:assert/strict';
 import { EFFECT_NAMES } from '../web/effect-shaders.js';
-import { EFFECT_CHOICES, brightnessOf, canvasVideoModel, effectOf } from '../web/canvas-video.js';
+import { EFFECT_CHOICES, brightnessOf, canvasVideoModel, effectOf, sizeLabel } from '../web/canvas-video.js';
 
 const CELLS_SENTENCE = 'At 1x a cell of the picture is one screen pixel and this shows little; a smaller Scale shows it.';
 const count = (text, part) => text.split(part).length - 1;
@@ -60,6 +60,16 @@ const tests = {
     assert.equal(count(withSize, CELLS_SENTENCE), 13);
     assert.equal(count(withSize, WINDOW_SENTENCE), 0);
     for (const c of EFFECT_CHOICES) assert.ok(c.what && c.help.startsWith(c.what), c.value);
+  },
+  'a Scale label says the resolution that it gives: the label, then the width and the height in brackets, and the label alone while there is no box to say it for': () => {
+    const box = { width: 1920, height: 1080 };
+    assert.equal(sizeLabel('1x', box, { divisor: 1 }), '1x (1920×1080)');
+    assert.equal(sizeLabel('0.5x', box, { divisor: 2 }), '0.5x (960×540)');
+    assert.equal(sizeLabel('0.33x', box, { divisor: 3 }), '0.33x (640×360)');
+    assert.equal(sizeLabel('0.25x', box, { divisor: 4 }), '0.25x (480×270)');
+    assert.equal(sizeLabel('0.5x', box, { divisor: 2, density: 1.5 }), '0.5x (1440×810)');   // (a game that draws at device resolution: its pixels, not CSS pixels)
+    assert.equal(sizeLabel('0.5x', null, { divisor: 2 }), '0.5x');
+    assert.equal(sizeLabel('0.5x', { width: 0, height: 0 }, { divisor: 2 }), '0.5x');
   },
   'a game that cannot take a size has no Scale control': () => {
     const html = canvasVideoModel({ picture: false });
