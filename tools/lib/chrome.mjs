@@ -71,16 +71,17 @@ export async function launchChrome({ port = 9333, profile, headless = 'new', arg
     '--autoplay-policy=no-user-gesture-required', '--no-first-run', '--no-default-browser-check', '--disable-background-timer-throttling',
     '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--window-size=1280,800', ...args, 'about:blank',
   ];
-  const process_ = !headless && process.platform === 'win32' && !process.env.SHELL_CHECKS_SAME_DESKTOP
-    ? await startOnOwnDesktop(CHROME, chromeArgs, `shell-checks-${port}`)
-    : spawn(CHROME, chromeArgs, { stdio: ['ignore', 'ignore', 'pipe'] });
-  let stderr = '';
-  process_.stderr.on('data', (chunk) => { stderr += chunk; });
-
-  let target = null;
-  for (let i = 0; i < 300 && !target; i++) {                       // (a window on a desktop of its own can take longer to come up, the first time, than the 20 seconds of a headless one)
-    try { target = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.type === 'page'); } catch { /* not up yet */ }
-    if (!target) await sleep(200);
+  const own = !headless && process.platform === 'win32' && !process.env.SHELL_CHECKS_SAME_DESKTOP;
+  let stderr = '', process_ = null, target = null;
+  // (the first Chrome on a new desktop of its own sometimes never answers, seen with the real engine and with nothing in it: it is started again, on the desktop that is there now, and that one does)
+  for (let attempt = 0; attempt < (own ? 3 : 1) && !target; attempt++) {
+    if (process_) { process_.kill(); await sleep(500); }
+    process_ = own ? await startOnOwnDesktop(CHROME, chromeArgs, `shell-checks-${port}`) : spawn(CHROME, chromeArgs, { stdio: ['ignore', 'ignore', 'pipe'] });
+    process_.stderr.on('data', (chunk) => { stderr += chunk; });
+    for (let i = 0; i < 100 && !target; i++) {
+      try { target = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.type === 'page'); } catch { /* not up yet */ }
+      if (!target) await sleep(200);
+    }
   }
   if (!target) { process_.kill(); throw new Error(`Chrome did not start: ${stderr.slice(0, 500)}`); }
 
