@@ -66,9 +66,9 @@ const SIZES = [
 
 /** A Scale label with the resolution it gives for a box (the frame's, or the part of it that the Aspect ratio gives the picture), "0.5x (960×540)"; the label alone with no box (the stage is
  * hidden, or the game is not up). divisor: the Scale's; density: pixels the game draws for each it is asked for (picture-size.js, pictureResolution). */
-export function sizeLabel(label, box, { divisor = 1, density = 1 } = {}) {
+export function sizeLabel(label, box, { divisor = 1, density = 1, min = null } = {}) {
   if (!box || !box.width || !box.height) return label;
-  const { width, height } = pictureResolution({ width: box.width, height: box.height, divisor, density });
+  const { width, height } = pictureResolution({ width: box.width, height: box.height, divisor, density, min });
   return `${label} (${width}×${height})`;
 }
 
@@ -149,8 +149,9 @@ export function brightnessOf(value) {
 /**
  * Makes the controls of the model act (the stage must have them: canvasVideoModel): the choices are kept in core.prefs (picturesize, effect, brightness, aspect, wide, framerate) and are
  * what they were when the page was left.
- * picture: { size(width, height), density?() } of the game, when it can take a size (density(): how many pixels it draws for each pixel it is asked for, 1 when it has none: a game that draws
- * at device resolution answers the device pixel ratio, and the Scale labels, which say the resolution each size gives, "0.5x (960×540)", then say the pixels it draws); and, for a game that
+ * picture: { size(width, height), density?(), min? } of the game, when it can take a size (density(): how many pixels it draws for each pixel it is asked for, 1 when it has none: a game that
+ * draws at device resolution answers the device pixel ratio, and the Scale labels, which say the resolution each size gives, "0.5x (960×540)", then say the pixels it draws; min: { width, height },
+ * the smallest size it can draw: a Scale that would ask for less asks for the smallest of that shape, and its label says so); and, for a game that
  * gives them (see canvasVideoModel), frameRate: { choices, dflt, set(value) } and
  * light: { brightness: { dflt, get(), set(percent) }, gamma: { ... }, watch? }, which the game acts on itself (get() answers the game's own number, from 0 to 100, or null for its default).
  * watch: when the game can move them itself (a screen of its own with the same two sliders), the ms between two reads of get() while the game runs, from apply() to stop(): the sliders follow it.
@@ -316,7 +317,7 @@ export function bindCanvasVideo(core, { picture = null, aspect = false, load = (
   function showSizes() {
     if (!picture || !el.picturesize) return;
     const box = pictureBox(), density = Number(picture.density?.()) > 0 ? Number(picture.density()) : 1;
-    for (const option of el.picturesize.options) option.textContent = sizeLabel(labels.get(option.value), box, { divisor: divisorOf(option.value), density });
+    for (const option of el.picturesize.options) option.textContent = sizeLabel(labels.get(option.value), box, { divisor: divisorOf(option.value), density, min: picture.min });
   }
   function ask() {
     showSizes();
@@ -329,7 +330,7 @@ export function bindCanvasVideo(core, { picture = null, aspect = false, load = (
     // third of the box is a third of that), and one that does not has the browser stretch what it draws. (Sent as device pixels, Third drew 1.5 times too many pixels at a ratio of
     // 1.5, and Full after Third 2.25 times: seen on the real engine.)
     const box = pictureBox();
-    const { width, height } = pictureSize({ width: box.width, height: box.height, divisor });
+    const { width, height } = pictureSize({ width: box.width, height: box.height, divisor, min: picture.min });
     asked = true;
     picture.size(width, height);
   }

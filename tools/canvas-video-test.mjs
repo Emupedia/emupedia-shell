@@ -68,6 +68,9 @@ const tests = {
     assert.equal(sizeLabel('0.33x', box, { divisor: 3 }), '0.33x (640×360)');
     assert.equal(sizeLabel('0.25x', box, { divisor: 4 }), '0.25x (480×270)');
     assert.equal(sizeLabel('0.5x', box, { divisor: 2, density: 1.5 }), '0.5x (1440×810)');   // (a game that draws at device resolution: its pixels, not CSS pixels)
+    // a game that cannot draw below a size (min): the label says what it will draw
+    assert.equal(sizeLabel('0.25x', { width: 1280, height: 647 }, { divisor: 4, min: { width: 320, height: 200 } }), '0.25x (396×200)');
+    assert.equal(sizeLabel('0.25x', { width: 1280, height: 647 }, { divisor: 4, density: 1.5, min: { width: 320, height: 200 } }), '0.25x (594×300)');
     assert.equal(sizeLabel('0.5x', null, { divisor: 2 }), '0.5x');
     assert.equal(sizeLabel('0.5x', { width: 0, height: 0 }, { divisor: 2 }), '0.5x');
   },
