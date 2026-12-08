@@ -14,6 +14,15 @@ function input(value = '0') {
   return { value, addEventListener: (type, fn) => { listeners[type] = fn; }, fire: (type) => listeners[type]?.() };
 }
 
+// an input that records the events said on it ('refresh': the game moved the slider)
+function watched(value = '0') {
+  const i = input(value);
+  i.events = [];
+  i.dispatchEvent = (e) => { i.events.push(e.type); return true; };
+  return i;
+}
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 const tests = {
   'the model has one slider for each volume, with its default, label and help': () => {
     const { model } = volumeControls(volumes());
@@ -73,6 +82,58 @@ const tests = {
     els['vol-music'].value = '10';
     els['vol-music'].fire('input');
     assert.deepEqual(log, [['music', 10]]);
+  },
+  // the game moves its volumes itself (a screen of its own with the same sliders): with a watch, the sliders read it again while it runs, and tell the settings panel
+  'with a watch the sliders follow the game from start() to stop(), and say so to the panel once for each move': async () => {
+    const log = [], now = { sfx: 55 }, els = { 'vol-sfx': watched(), 'vol-music': watched() };
+    const list = volumes(log);
+    list[0].get = () => now.sfx;
+    const bound = bindVolumes(list, { getElementById: (id) => els[id] || null }, { watch: 10 });
+    bound.start();
+    now.sfx = 30;
+    await sleep(60);
+    assert.equal(els['vol-sfx'].value, '30');
+    assert.deepEqual(els['vol-sfx'].events, ['refresh']);                 // (once: nothing moved after that)
+    assert.deepEqual(els['vol-music'].events, []);
+    assert.deepEqual(log, []);                                            // (what the game has is never sent back to it)
+    bound.stop();
+    now.sfx = 80;
+    await sleep(60);
+    assert.equal(els['vol-sfx'].value, '30');
+  },
+  'the watch keeps what it has while the game has no number, and clamps what it gets to 0..100': async () => {
+    const now = { sfx: null, music: 250 }, els = { 'vol-sfx': watched('55'), 'vol-music': watched('100') };
+    const list = volumes();
+    list[0].get = () => now.sfx;
+    list[1].get = () => now.music;
+    const bound = bindVolumes(list, { getElementById: (id) => els[id] || null }, { watch: 10 });
+    els['vol-sfx'].value = '55';
+    bound.start();
+    await sleep(40);
+    assert.equal(els['vol-sfx'].value, '55');                             // (the game says nothing: left alone)
+    now.music = -5;
+    await sleep(40);
+    assert.equal(els['vol-music'].value, '0');
+    bound.stop();
+  },
+  'without a watch start() reads nothing again, and a second start() does not run two watches': async () => {
+    const now = { sfx: 55 }, els = { 'vol-sfx': watched(), 'vol-music': watched() };
+    const list = volumes();
+    list[0].get = () => now.sfx;
+    const still = bindVolumes(list, { getElementById: (id) => els[id] || null });
+    still.start();
+    now.sfx = 10;
+    await sleep(40);
+    assert.equal(els['vol-sfx'].value, '55');
+    let reads = 0;
+    list[0].get = () => { reads++; return 55; };
+    const bound = bindVolumes(list, { getElementById: (id) => els[id] || null }, { watch: 10 });
+    bound.start();
+    bound.start();
+    reads = 0;
+    await sleep(55);
+    bound.stop();
+    assert.ok(reads > 0 && reads <= 7, `${reads} reads in 55 ms at 10 ms (one watch)`);
   },
 };
 let failed = 0;

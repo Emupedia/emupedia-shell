@@ -1051,19 +1051,48 @@ checks['the Brightness and Gamma sliders of the Video list are as wide as each o
     throw new Error(`got ${JSON.stringify(got)}`);
   }
 };
-checks['the Aspect ratio row has an icon of its own: a frame with a 4:3 frame inside it, not the crop marks of the old Shape row, and no other row has the same drawing'] = async () => {
+// the rows that have a button in the game bar have the drawing of that button: Aspect ratio, Widescreen filler, Capture mouse on click and Master (the speaker, not crossed out)
+const BUTTON_ROWS = [['b-aspect', 'ratio', 'Aspect ratio'], ['b-wide', 'wide', 'Widescreen filler'], ['b-capture', 'capture', 'Capture mouse on click'], ['b-sound', 'volume', 'Master']];
+checks['the icons of the rows that have a button in the game bar are the drawings of the buttons (dom.js): Aspect ratio, Widescreen filler, Capture mouse on click and Master'] = async () => {
+  const dom = fs.readFileSync(path.join(root, 'web', 'dom.js'), 'utf8'), bar = fs.readFileSync(path.join(root, 'web', 'bar.js'), 'utf8');
+  const button = (id) => {
+    const found = new RegExp(`id="${id}"[^>]*><svg [^>]*>(.*?)</svg>`).exec(dom);
+    if (!found) throw new Error(`no button ${id} in dom.js`);
+    return found[1].replace(/<g class="ic-off">.*?<\/g>/, '').replace(/<\/?g[^>]*>/g, '');
+  };
+  const icon = (name) => {
+    const found = new RegExp(`^  ${name}: '(.*?)',`, 'm').exec(bar);
+    if (!found) throw new Error(`no icon ${name} in bar.js`);
+    return found[1];
+  };
+  const named = (label, name) => new RegExp(`'${label}': '${name}'`).test(bar);
+  const bad = BUTTON_ROWS.filter(([id, name, label]) => button(id) !== icon(name) || (label !== 'Master' && !named(label, name)));
+  if (bad.length) throw new Error(`not the button's drawing: ${bad.map((b) => b[2]).join(', ')}`);
+};
+checks['the Game section has a generic game icon, a die, and not the plane of the first game that had one'] = async () => {
+  const bar = fs.readFileSync(path.join(root, 'web', 'bar.js'), 'utf8');
+  if (!/'Game': 'dice'/.test(bar) || !/^  dice: '/m.test(bar) || /^  jet: '/m.test(bar)) throw new Error('the Game row has no die, or the plane is still there');
+};
+checks['the Aspect ratio, Widescreen filler and Master rows show the drawing of their buttons, and no other row of their lists has the same'] = async () => {
   await fresh();
   await chrome.evaluate(MAKE_ASPECT_SHELL());
   const got = await chrome.evaluate(`(async () => {
     ${ROWS}
+    const drawn = (svg) => svg.innerHTML.replace(/<g class="ic-off">.*?<\\/g>/, '').replace(/<\\/?g[^>]*>/g, '');
+    const of = (id) => drawn(document.querySelector('#' + id + ' svg'));
+    const out = [];
     document.querySelector('#b-settings').click();
     await wait(500);
-    await open('Video');
-    return [...document.querySelectorAll('#bar-panel .prow, #bar-panel .prange')].filter((r) => r.querySelector('.ico svg')).map((r) => ({ label: r.querySelector('.rl').textContent.trim(), svg: r.querySelector('.ico svg').innerHTML }));
+    for (const [section, label, id] of [['Video', 'Aspect ratio', 'b-aspect'], ['User Interface', 'Widescreen filler', 'b-wide'], ['Sound', 'Master', 'b-sound']]) {
+      await open(section);
+      const lines = [...document.querySelectorAll('#bar-panel .prow, #bar-panel .prange')].filter((r) => r.querySelector('.ico svg'));
+      const row = lines.find((r) => r.querySelector('.rl').textContent.trim() === label);
+      out.push({ label, same: !!row && drawn(row.querySelector('.ico svg')) === of(id), unique: lines.filter((r) => r !== row && drawn(r.querySelector('.ico svg')) === of(id)).length === 0 });
+      await back();
+    }
+    return out;
   })()`);
-  const aspect = got.find((r) => r.label === 'Aspect ratio');
-  const frames = (aspect?.svg.match(/<rect /g) ?? []).length;
-  if (!aspect || frames !== 2 || /<path/.test(aspect.svg) || got.some((r) => r !== aspect && r.svg === aspect.svg)) throw new Error(`got ${JSON.stringify(aspect)} among ${got.length} rows`);
+  if (got.some((r) => !r.same || !r.unique)) throw new Error(`got ${JSON.stringify(got)}`);
 };
 checks['a game that moves its own Brightness and Gamma (light.watch) has the sliders of the settings panel follow it while the game runs, not while one is held, and not after it stopped'] = async () => {
   await fresh();
@@ -1100,6 +1129,62 @@ checks['a game without light.watch is not read from again behind the sliders (th
   await sleep(400);
   const got = await chrome.evaluate(`[document.getElementById('brightness').value, document.getElementById('gamma').value]`);
   if (JSON.stringify(got) !== JSON.stringify(['0', '58'])) throw new Error(`got ${JSON.stringify(got)}`);
+};
+
+// a game with three volumes of its own, which it can move itself (the in-game Audio screen of Half-Life): window.__volNow has what it has now, window.__vol what the sliders sent it
+const MAKE_VOLUME_SHELL = (watch) => `(async () => {
+  localStorage.clear();
+  const { createCanvasShell } = await import('/web/canvas-shell.js');
+  window.__vol = [];
+  window.__volNow = { sfx: 70, music: 100, suit: 25 };
+  const volume = (id, label, dflt) => ({ id, label, help: 'h', dflt, get: () => window.__volNow[id] ?? null, set: (value) => window.__vol.push([id, value]) });
+  window.__shell = createCanvasShell({
+    id: 't', canvas: document.getElementById('g'), stage: { label: 'Game' }, sdl: false,
+    volumes: [volume('music', 'Music', 100), volume('sfx', 'Sound FX', 70), volume('suit', 'Suit voice', 25)],
+    ${watch ? `volumesWatch: ${watch},` : ''}
+  });
+  window.__shell.show();
+  window.__shell.start();
+})()`;
+checks['a game that moves its own volumes (volumesWatch) has the Sound rows of the settings panel follow it while the game runs, not while one is held, and not after it stopped, and never sends them back'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_VOLUME_SHELL(40));
+  const panel = () => chrome.evaluate(`[...document.querySelectorAll('#bar-panel .prange')].filter((r) => r.querySelector('.rl').textContent.trim() !== 'Master').map((r) => [r.querySelector('.rl').textContent.trim(), r.querySelector('input').value, r.querySelector('.rv').textContent])`);
+  const model = () => chrome.evaluate(`['vol-music', 'vol-sfx', 'vol-suit'].map((id) => document.getElementById(id).value)`);
+  await chrome.evaluate(`(async () => { ${ROWS} document.querySelector('#b-settings').click(); await wait(500); await open('Sound'); })()`);
+  const start = { model: await model(), panel: await panel() };
+  // the game's own Audio screen moved two of them
+  await chrome.evaluate(`window.__volNow = { sfx: 35, music: 100, suit: 80 };`);
+  await sleep(400);
+  const followed = { model: await model(), panel: await panel() };
+  // a slider that is held is not moved under the pointer
+  const sfxRow = `[...document.querySelectorAll('#bar-panel .prange')].find((r) => r.querySelector('.rl').textContent.trim() === 'Sound FX')`;
+  await chrome.evaluate(`${sfxRow}.querySelector('input').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));`);
+  await chrome.evaluate(`window.__volNow = { sfx: 90, music: 100, suit: 80 };`);
+  await sleep(400);
+  const held = await panel();
+  await chrome.evaluate(`window.dispatchEvent(new PointerEvent('pointerup'));`);
+  await sleep(400);
+  const let_go = await panel();
+  const sent = await chrome.evaluate(`window.__vol`);
+  // the game has stopped: nothing is read from it
+  await chrome.evaluate(`window.__shell.stop(); window.__volNow = { sfx: 5, music: 5, suit: 5 };`);
+  await sleep(300);
+  const after = await model();
+  const rows = (music, sfx, suit) => [['Music', String(music), music + '%'], ['Sound FX', String(sfx), sfx + '%'], ['Suit voice', String(suit), suit + '%']];
+  const ok = JSON.stringify(start) === JSON.stringify({ model: ['100', '70', '25'], panel: rows(100, 70, 25) })
+    && JSON.stringify(followed) === JSON.stringify({ model: ['100', '35', '80'], panel: rows(100, 35, 80) })
+    && JSON.stringify(held) === JSON.stringify(rows(100, 35, 80)) && JSON.stringify(let_go) === JSON.stringify(rows(100, 90, 80))
+    && JSON.stringify(sent) === '[]' && JSON.stringify(after) === JSON.stringify(['100', '90', '80']);
+  if (!ok) throw new Error(`start ${JSON.stringify(start)}, followed ${JSON.stringify(followed)}, held ${JSON.stringify(held)}, let go ${JSON.stringify(let_go)}, sent ${JSON.stringify(sent)}, after the stop ${JSON.stringify(after)}`);
+};
+checks['a game without volumesWatch is not read from again behind the volume sliders (they change when the page says so)'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_VOLUME_SHELL(0));
+  await chrome.evaluate(`window.__volNow = { sfx: 35, music: 10, suit: 80 };`);
+  await sleep(400);
+  const got = await chrome.evaluate(`['vol-music', 'vol-sfx', 'vol-suit'].map((id) => document.getElementById(id).value)`);
+  if (JSON.stringify(got) !== JSON.stringify(['100', '70', '25'])) throw new Error(`got ${JSON.stringify(got)}`);
 };
 
 // ---- the audit: a canvas game that gives everything a full one can (a picture size, volumes, key bindings with mouse buttons, data, a Game section, Forget data) against the mapping
