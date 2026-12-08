@@ -1212,7 +1212,7 @@ const ICON = {
 // (a tick), the lists of pilots and the texts have none
 const ICON_OF = {
   'Video': 'video', 'Sound': 'sound', 'Controls': 'gamepad', 'Game': 'jet', 'User Interface': 'sliders', 'About': 'info',
-  'Renderer': 'chip', 'Frame rate': 'stopwatch', 'Aspect ratio': 'crop', 'Scale': 'zoom', 'Scaler': 'grid', 'Scanlines': 'lines', 'Effects': 'effects', 'Screen effect': 'effects', 'Brightness': 'sun', 'Gamma': 'contrast', 'Sub-pixel scroll': 'vmove',
+  'Renderer': 'chip', 'Frame rate': 'stopwatch', 'Aspect ratio': 'crop', 'Scale': 'zoom', 'Picture size': 'zoom', 'Scaler': 'grid', 'Scanlines': 'lines', 'Effects': 'effects', 'Screen effect': 'effects', 'Brightness': 'sun', 'Gamma': 'contrast', 'Sub-pixel scroll': 'vmove',
   'Master': 'volume', 'Vertical volume slider': 'vmove',
   'Steer with': 'steer', 'Touch controls': 'joystick', 'Show controls': 'eye', 'Joystick sensitivity': 'gauge', 'Redefine keyboard keys': 'keyboard', 'Redefine mouse buttons': 'mouse', 'Left button': 'mouseL', 'Right button': 'mouseR', 'Middle button': 'mouseM',
   'Reset the keys': 'reset', 'Reset the buttons': 'reset', 'Restart the game': 'reset',
