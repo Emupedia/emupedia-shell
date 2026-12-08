@@ -51,6 +51,17 @@ const tests = {
   'an element without pointer lock fails, to be told in the log': async () => {
     await assert.rejects(requestRawPointerLock({}), TypeError);
   },
+  // (capture.js puts a function of its own on the canvas, which asks the browser's: this is how the lock it makes is raw as well)
+  'asks through the function it is given, raw first and the ordinary way after, and not through the element\'s own': async () => {
+    const seen = [], el = fake();
+    const request = (...args) => {
+      seen.push(args);
+      return seen.length === 1 ? Promise.reject(Object.assign(new Error('x'), { name: 'NotSupportedError' })) : Promise.resolve('locked');
+    };
+    assert.equal(await requestRawPointerLock(el, request), 'locked');
+    assert.deepEqual(seen, [[{ unadjustedMovement: true }], []]);
+    assert.deepEqual(el.calls, []);
+  },
 };
 let failed = 0;
 for (const [name, run] of Object.entries(tests)) {

@@ -78,8 +78,9 @@ The helpers that make an Emscripten and SDL2 port behave in a browser move into 
 | Screen effects, Brightness | kept: the display canvas |
 | Export data, Import data | kept: one file with the saved games (the IndexedDB folder `/emupedia-half-life-saves/<entry>` of all four menu entries) and their stored settings (the copies of `config.cfg`) |
 | Forget data | kept, but what it deletes is named in its question: saved games, settings and the shell's choices for all entries. The downloaded game files (Cache Storage, up to about 170 MB for Retail) and the "intro seen" flag are kept |
-| Capture mouse | not built: the engine owns the lock |
-| Scaler, Scale, Renderer, Frame rate, Sub-pixel scroll, Shape, Widescreen filler | not built |
+| Capture mouse, Capture mouse on click | not built unless the game asks (`capture`, 2026-12-09: the engine owns the lock, and the shell keeps the button and the setting; every lock is raw, and with the setting off the engine's own requests are held back) |
+| Scale | built, as the fraction of the window the game draws at: 1x, 0.5x, 0.33x, 0.25x (it was called Picture size) |
+| Scaler, Renderer, Frame rate, Sub-pixel scroll, Shape, Widescreen filler | not built (later built for a game that gives them: `picture.renderer`, `picture.frameRate`, `aspect`) |
 | Touch controls, Steer with | not built |
 
 ## The four steps

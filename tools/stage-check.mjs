@@ -920,7 +920,7 @@ checks['a canvas game with an Aspect ratio, a Renderer, a Frame rate and its own
   })()`);
   const labels = got.map((r) => r.label);
   const renderer = got.find((r) => r.label === 'Renderer'), rate = got.find((r) => r.label === 'Frame rate'), shape = got.find((r) => r.label === 'Aspect ratio');
-  if (JSON.stringify(labels) !== JSON.stringify(['Renderer', 'Frame rate', 'Aspect ratio', 'Picture size', 'Effects', 'Brightness', 'Gamma'])
+  if (JSON.stringify(labels) !== JSON.stringify(['Renderer', 'Frame rate', 'Aspect ratio', 'Scale', 'Effects', 'Brightness', 'Gamma'])
     || renderer.value !== 'WebGL 2' || !renderer.disabled || rate.value !== 'Display rate' || shape.value !== 'Stretch to fill' || got.some((r) => !r.icon)) {       // (every row has its icon, as in Raptor's list)
     throw new Error(`got ${JSON.stringify(got)}`);
   }
@@ -1069,9 +1069,9 @@ checks['the icons of the rows that have a button in the game bar are the drawing
   const bad = BUTTON_ROWS.filter(([id, name, label]) => button(id) !== icon(name) || (label !== 'Master' && !named(label, name)));
   if (bad.length) throw new Error(`not the button's drawing: ${bad.map((b) => b[2]).join(', ')}`);
 };
-checks['the Game section has a generic game icon, a die, and not the plane of the first game that had one'] = async () => {
+checks['the Game section has a generic game icon, a pixel invader, and neither the plane of the first game that had one nor a die (which says chance)'] = async () => {
   const bar = fs.readFileSync(path.join(root, 'web', 'bar.js'), 'utf8');
-  if (!/'Game': 'dice'/.test(bar) || !/^  dice: '/m.test(bar) || /^  jet: '/m.test(bar)) throw new Error('the Game row has no die, or the plane is still there');
+  if (!/'Game': 'invader'/.test(bar) || !/^  invader: '/m.test(bar) || /^  jet: '/m.test(bar) || /^  dice: '/m.test(bar)) throw new Error('the Game row has no invader, or the plane or the die is still there');
 };
 checks['the Aspect ratio, Widescreen filler and Master rows show the drawing of their buttons, and no other row of their lists has the same'] = async () => {
   await fresh();
@@ -1187,6 +1187,119 @@ checks['a game without volumesWatch is not read from again behind the volume sli
   if (JSON.stringify(got) !== JSON.stringify(['100', '70', '25'])) throw new Error(`got ${JSON.stringify(got)}`);
 };
 
+// ---- the mouse capture of a game that locks the pointer itself (options.capture, capture.js): the pointer lock is stubbed, and each request that reaches the browser is recorded with its element and options
+const MAKE_CAPTURE_SHELL = (capture) => `(async () => {
+  localStorage.clear();
+  window.__locks = [];
+  Element.prototype.requestPointerLock = function (options) { window.__locks.push([this.id, JSON.stringify(options ?? null)]); return Promise.resolve(); };
+  const { createCanvasShell } = await import('/web/canvas-shell.js');
+  window.__shell = createCanvasShell({ id: 't', canvas: document.getElementById('g'), stage: { label: 'Game' }, sdl: false, ${capture ? 'capture: true,' : ''} });
+  window.__shell.show();
+  window.__shell.start();
+})()`;
+checks['a game with options.capture has the Capture mouse button in its bar and Capture mouse on click in Controls, switched on; one without has neither'] = async () => {
+  const look = async () => chrome.evaluate(`(async () => {
+    ${ROWS}
+    const button = document.getElementById('b-capture');
+    document.querySelector('#b-settings').click();
+    await wait(500);
+    const top = rows().filter((r) => r.cls.includes('go')).map((r) => r.label);
+    let controls = [];
+    if (top.includes('Controls')) { await open('Controls'); controls = rows().filter((r) => !r.cls.includes('back') && !r.cls.includes('sep')).map((r) => [r.label, r.cls.includes('on') || r.value]); }
+    return { button: button ? button.getAttribute('aria-pressed') : null, controls, switchOn: document.getElementById('b-autocapture')?.getAttribute('aria-pressed') ?? null };
+  })()`);
+  await fresh();
+  await chrome.evaluate(MAKE_CAPTURE_SHELL(true));
+  const withIt = await look();
+  await fresh();
+  await chrome.evaluate(MAKE_CAPTURE_SHELL(false));
+  const without = await look();
+  if (withIt.button !== 'false' || withIt.switchOn !== 'true' || !withIt.controls.some(([label]) => label === 'Capture mouse on click')) throw new Error(`with: ${JSON.stringify(withIt)}`);
+  if (without.button !== null || without.switchOn !== null || without.controls.length) throw new Error(`without: ${JSON.stringify(without)}`);
+};
+checks['Capture mouse on click lets the game\'s requests for the pointer lock through, raw, and off holds them back; the Capture mouse button locks, raw, either way'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_CAPTURE_SHELL(true));
+  const locks = () => chrome.evaluate('window.__locks.splice(0)');
+  const game = () => chrome.evaluate(`document.getElementById('g').requestPointerLock()`);
+  await game();
+  const on = await locks();
+  await chrome.evaluate(`document.getElementById('b-autocapture').click()`);
+  await game();
+  const off = await locks();
+  const kept = await chrome.evaluate(`localStorage.getItem('t.autocapture')`);
+  await chrome.evaluate(`document.getElementById('b-capture').click()`);
+  const button = await locks();
+  await game();
+  const after = await locks();
+  await chrome.evaluate(`document.getElementById('b-autocapture').click()`);
+  await game();
+  const back = await locks();
+  const raw = '{"unadjustedMovement":true}';
+  const ok = JSON.stringify(on) === JSON.stringify([['g', raw]]) && off.length === 0 && kept === '0' && JSON.stringify(button) === JSON.stringify([['g', raw]]) && after.length === 0
+    && JSON.stringify(back) === JSON.stringify([['g', raw]]);
+  if (!ok) throw new Error(`on ${JSON.stringify(on)}, off ${JSON.stringify(off)} (kept ${kept}), the button ${JSON.stringify(button)}, the game after it ${JSON.stringify(after)}, on again ${JSON.stringify(back)}`);
+};
+checks['the setting Capture mouse on click that was turned off is off when the page is opened again'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_CAPTURE_SHELL(true));
+  await chrome.evaluate(`document.getElementById('b-autocapture').click()`);
+  const pref = await chrome.evaluate(`localStorage.getItem('t.autocapture')`);
+  await fresh();                                                       // (the same browser, a new page: what was kept stays)
+  const state = await chrome.evaluate(`(async () => {
+    window.__locks = [];
+    Element.prototype.requestPointerLock = function (options) { window.__locks.push([this.id, JSON.stringify(options ?? null)]); return Promise.resolve(); };
+    const { createCanvasShell } = await import('/web/canvas-shell.js');
+    createCanvasShell({ id: 't', canvas: document.getElementById('g'), stage: { label: 'Game' }, sdl: false, capture: true });
+    await document.getElementById('g').requestPointerLock();
+    return { switchOn: document.getElementById('b-autocapture').getAttribute('aria-pressed'), locks: window.__locks.length };
+  })()`);
+  if (pref !== '0' || state.switchOn !== 'false' || state.locks !== 0) throw new Error(`kept ${pref}, then ${JSON.stringify(state)}`);
+};
+
+// ---- the display rate in the name of its choice of the Frame rate list, as Raptor's list says "Smooth (display rate, 144 fps)"
+const MAKE_RATE_SHELL = `(async () => {
+  localStorage.clear();
+  const { createCanvasShell } = await import('/web/canvas-shell.js');
+  window.__rate = [];
+  const choice = (value, label, display = false) => ({ value, label, help: 'Frames.', display });
+  window.__shell = createCanvasShell({
+    id: 't', canvas: document.getElementById('g'), stage: { label: 'Game' }, sdl: false,
+    picture: { size() {}, frameRate: { choices: [choice('30', '30 fps'), choice('60', '60 fps'), choice('0', 'Display rate', true)], dflt: '0', set: (value) => window.__rate.push(value) } },
+  });
+  window.__shell.show();
+  window.__shell.start();
+  window.__shell.picture.apply();
+})()`;
+checks['the display-rate choice of the Frame rate list says the rate of the screen once the game runs, in its list and in the row, and the others keep their names'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_RATE_SHELL);
+  await chrome.waitFor(`/^Display rate \\(\\d+ fps\\)$/.test(document.querySelector('#smooth option[value="0"]').textContent)`, 20000, 'the rate of the screen in the name');
+  const got = await chrome.evaluate(`(async () => {
+    ${ROWS}
+    document.querySelector('#b-settings').click();
+    await wait(500);
+    await open('Video');
+    const row = [...document.querySelectorAll('#bar-panel .prow')].find((e) => e.querySelector('.rl').textContent.trim() === 'Frame rate');
+    const names = [...document.querySelectorAll('#smooth option')].map((o) => o.textContent);
+    return { value: row.querySelector('.rv').textContent.trim(), names };
+  })()`);
+  const hz = /\((\d+) fps\)/.exec(got.names[2])?.[1];
+  if (!hz || got.value !== `Display rate (${hz} fps)` || got.names[0] !== '30 fps' || got.names[1] !== '60 fps') throw new Error(`got ${JSON.stringify(got)}`);
+  // the game stops: the name is not changed any more (the page has stopped looking)
+  await chrome.evaluate(`window.__shell.stop(); window.__before = document.querySelector('#smooth option[value="0"]').textContent;`);
+  await sleep(1500);
+  const same = await chrome.evaluate(`document.querySelector('#smooth option[value="0"]').textContent === window.__before`);
+  if (!same) throw new Error('the name changed after the game stopped');
+};
+checks['a Frame rate list without a display-rate choice is left as it is'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_ASPECT_SHELL());
+  await sleep(2500);
+  const names = await chrome.evaluate(`[...document.querySelectorAll('#smooth option')].map((o) => o.textContent)`);
+  if (JSON.stringify(names) !== JSON.stringify(['Display rate', '60 fps', '30 fps'])) throw new Error(`got ${JSON.stringify(names)}`);
+};
+
 // ---- the audit: a canvas game that gives everything a full one can (a picture size, volumes, key bindings with mouse buttons, data, a Game section, Forget data) against the mapping
 // table of the design (2026-12-07-games-with-their-own-canvas-design.md): every row the table keeps is there, every row it marks "not built" is not
 const FULL_SHELL = `(async () => {
@@ -1229,14 +1342,14 @@ checks['the rows of a full canvas game are the rows of the mapping table: those 
     top: ['Game', 'Video', 'Sound', 'Controls', 'User Interface', 'How to play', 'About'],
     sections: {
       Game: ['Export data', 'Import data…', 'Forget data'],
-      Video: ['Picture size', 'Effects', 'Brightness'],
+      Video: ['Scale', 'Effects', 'Brightness'],
       Sound: ['Master', 'Sound effects', 'Music'],
       Controls: ['Redefine keyboard keys', 'Redefine mouse buttons'],
       'User Interface': ['FPS counter', 'UI Scale', 'Vertical volume slider', 'Bar position', 'Minimal game bar', 'Minimal bar corner', 'Keep game bar visible', 'Ask before closing the page'],
     },
   };
   // the rows it marks "not built": the scaler, its scale, the renderer, the frame rate, the sub-pixel scroll, the shape, the widescreen filler, steering, touch, Capture mouse
-  const notBuilt = ['Scaler', 'Scale', 'Renderer', 'Frame rate', 'Sub-pixel scroll', 'Aspect ratio', 'Widescreen filler', 'Steer with', 'Touch controls', 'Capture mouse', 'Capture mouse on click', 'Scanlines'];
+  const notBuilt = ['Scaler', 'Renderer', 'Frame rate', 'Sub-pixel scroll', 'Aspect ratio', 'Widescreen filler', 'Steer with', 'Touch controls', 'Capture mouse', 'Capture mouse on click', 'Scanlines'];
   const all = [...got.top, ...Object.values(got.sections).flat()];
   const present = notBuilt.filter((label) => all.includes(label));
   if (JSON.stringify(got) !== JSON.stringify(want) || present.length) throw new Error(`got ${JSON.stringify(got)}\n      expected ${JSON.stringify(want)}\n      rows that are marked not built and are there: ${JSON.stringify(present)}`);
@@ -1314,14 +1427,14 @@ const VIDEO_ROWS = `(async () => {
   return rows().filter((r) => !r.cls.includes('back') && !r.cls.includes('sep')).map((r) => r.label);
 })()`;
 
-checks['the Video section of a canvas shell has Picture size, Effects and Brightness, and no Picture size without a picture option'] = async () => {
+checks['the Video section of a canvas shell has Scale, Effects and Brightness, and no Scale without a picture option'] = async () => {
   await fresh();
   await chrome.evaluate(MAKE_VIDEO_SHELL(true));
   const withPicture = await chrome.evaluate(VIDEO_ROWS);
   await fresh();
   await chrome.evaluate(MAKE_VIDEO_SHELL(false));
   const without = await chrome.evaluate(VIDEO_ROWS);
-  if (JSON.stringify(withPicture) !== JSON.stringify(['Picture size', 'Effects', 'Brightness']) || JSON.stringify(without) !== JSON.stringify(['Effects', 'Brightness'])) {
+  if (JSON.stringify(withPicture) !== JSON.stringify(['Scale', 'Effects', 'Brightness']) || JSON.stringify(without) !== JSON.stringify(['Effects', 'Brightness'])) {
     throw new Error(`with: ${JSON.stringify(withPicture)}, without: ${JSON.stringify(without)}`);
   }
 };
@@ -1374,14 +1487,14 @@ checks['the game is asked for a size once it is up, when the choice changes, and
   await chrome.evaluate(MAKE_VIDEO_SHELL(true));
   await chrome.evaluate(`window.__shell.picture.apply()`);
   const none = await chrome.evaluate(`window.__asked.length`);                      // Full, and never asked: nothing for the game
-  await chrome.evaluate(CHOOSE('Picture size', 'Third'));
+  await chrome.evaluate(CHOOSE('Scale', '0.33x'));
   await sleep(300);
   const third = await chrome.evaluate(`({ asked: window.__asked.slice(), want: ${EXPECT_ASK(3)}, saved: localStorage.getItem('t.picturesize'), select: document.getElementById('picturesize').value })`);
   // ten changes of the frame's width in a row, 15 ms apart, are one ask after the quiet
   await chrome.evaluate(`(async () => { const f = document.getElementById('frame'); for (let i = 0; i < 10; i++) { f.style.width = (700 + i * 5) + 'px'; await new Promise((r) => setTimeout(r, 15)); } })()`);
   await sleep(500);
   const resized = await chrome.evaluate(`({ asked: window.__asked.slice(), want: ${EXPECT_ASK(3)} })`);
-  await chrome.evaluate(CHOOSE_AGAIN('Full'));
+  await chrome.evaluate(CHOOSE_AGAIN('1x'));
   await sleep(300);
   const full = await chrome.evaluate(`({ asked: window.__asked.slice(), want: ${EXPECT_ASK(1)} })`);
   if (none !== 0 || third.asked.length !== 1 || !ask(third.asked[0], third.want) || third.saved !== '3' || third.select !== '3'
@@ -1397,10 +1510,10 @@ const VIDEO_VALUE = `(async () => {
   await wait(500);
   return rows().find((r) => r.label === 'Video').value;
 })()`;
-checks['the Video row of a canvas game shows its effect and its picture size, each when it is not the default'] = async () => {
+checks['the Video row of a canvas game shows its Scale, as the row of a game with a scaler shows the scaler, and its effect when there is one'] = async () => {
   const value = async (picture, prefs) => { await fresh(); await chrome.evaluate(MAKE_VIDEO_SHELL(picture, prefs)); return chrome.evaluate(VIDEO_VALUE); };
-  const got = [await value(true, {}), await value(true, { 't.effect': 'crt' }), await value(true, { 't.picturesize': '2' }), await value(true, { 't.effect': 'crt', 't.picturesize': '4' }), await value(false, { 't.effect': 'crt' })];
-  if (JSON.stringify(got) !== JSON.stringify(['', 'CRT', 'Half', 'CRT, Quarter', 'CRT'])) throw new Error(`got ${JSON.stringify(got)}`);
+  const got = [await value(true, {}), await value(true, { 't.effect': 'crt' }), await value(true, { 't.picturesize': '2' }), await value(true, { 't.effect': 'crt', 't.picturesize': '4' }), await value(false, { 't.effect': 'crt' }), await value(false, {})];
+  if (JSON.stringify(got) !== JSON.stringify(['1x', 'CRT, 1x', '0.5x', 'CRT, 0.25x', 'CRT', ''])) throw new Error(`got ${JSON.stringify(got)}`);
 };
 checks['with an effect showing the brightness is on the display and not on the game canvas, and with none it is on the game canvas'] = async () => {
   const filters = `({ game: getComputedStyle(document.getElementById('g')).filter, display: document.querySelector('canvas.display') ? getComputedStyle(document.querySelector('canvas.display')).filter : null })`;
@@ -1441,7 +1554,7 @@ checks['a change of fullscreen asks for the size again, once, after the quiet'] 
   const after = await chrome.evaluate(`({ asked: window.__asked.slice(), want: ${EXPECT_ASK(3)} })`);
   if (first !== 1 || after.asked.length !== 2 || !ask(after.asked[1], after.want)) throw new Error(`first ${first}, after ${JSON.stringify(after)}`);
 };
-checks['a game with no Picture size says nothing of it in the words of its Video row and its effects'] = async () => {
+checks['a game with no Scale says nothing of it in the words of its Video row and its effects'] = async () => {
   const words = `(async () => {
     ${ROWS}
     document.querySelector('#b-settings').click();
@@ -1460,8 +1573,8 @@ checks['a game with no Picture size says nothing of it in the words of its Video
   await fresh();
   await chrome.evaluate(MAKE_VIDEO_SHELL(true));
   const withSize = await chrome.evaluate(words);
-  const talks = (text) => /Picture size|smaller picture|how large/i.test(text);
-  if (talks(without.video) || talks(without.crt) || talks(without.effects) || !/how large/i.test(withSize.video) || !/smaller Picture size shows it/.test(withSize.crt) || !/Picture size/.test(withSize.effects)) {
+  const talks = (text) => /\bScale\b|smaller picture|how large/i.test(text);
+  if (talks(without.video) || talks(without.crt) || talks(without.effects) || !/how large/i.test(withSize.video) || !/smaller Scale shows it/.test(withSize.crt) || !/\bScale\b/.test(withSize.effects)) {
     throw new Error(`without ${JSON.stringify(without)}, with ${JSON.stringify(withSize)}`);
   }
 };
@@ -1484,7 +1597,7 @@ checks['a picture smaller than the window is stretched with sharp pixels, and Fu
     throw new Error(`Full ${full}, Third ${third}, Quarter ${quarter}, Full again ${back}, saved Half ${saved}, no picture option ${noPicture}`);
   }
 };
-checks['a saved picture size is asked for when the game is up, and not before'] = async () => {
+checks['a saved Scale is asked for when the game is up, and not before'] = async () => {
   await fresh();
   await chrome.evaluate(MAKE_VIDEO_SHELL(true, { 't.picturesize': '4' }));
   await sleep(300);
