@@ -78,7 +78,7 @@ export async function launchChrome({ port = 9333, profile, headless = 'new', arg
   process_.stderr.on('data', (chunk) => { stderr += chunk; });
 
   let target = null;
-  for (let i = 0; i < 100 && !target; i++) {
+  for (let i = 0; i < 300 && !target; i++) {                       // (a window on a desktop of its own can take longer to come up, the first time, than the 20 seconds of a headless one)
     try { target = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.type === 'page'); } catch { /* not up yet */ }
     if (!target) await sleep(200);
   }
