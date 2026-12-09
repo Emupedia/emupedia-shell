@@ -56,12 +56,13 @@ const READ = `(async () => {
     await wait(500);
     sections[label] = rows();
     await countCaps(label);
-    // the list that Controls opens for the mouse (Mouse Controls): its rows are a list of their own
-    const mouse = [...document.querySelectorAll('#bar-panel .prow.go')].find((e) => e.querySelector('.rl').textContent.trim() === 'Mouse Controls');
-    if (mouse) {
-      mouse.click();
+    // the lists that Controls opens (Mouse controls, Keyboard controls, Touch controls, Gamepad controls): the rows of each are a list of their own
+    for (const name of ['Mouse controls', 'Keyboard controls', 'Touch controls', 'Gamepad controls']) {
+      const sub = [...document.querySelectorAll('#bar-panel .prow.go')].find((e) => e.querySelector('.rl').textContent.trim() === name);
+      if (!sub) continue;
+      sub.click();
       await wait(500);
-      sections[label + ' > Mouse Controls'] = rows();
+      sections[label + ' > ' + name] = rows();
       document.querySelector('#bar-panel .prow.back').click();
       await wait(500);
     }
