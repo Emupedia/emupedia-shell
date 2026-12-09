@@ -56,6 +56,15 @@ const READ = `(async () => {
     await wait(500);
     sections[label] = rows();
     await countCaps(label);
+    // the list that Controls opens for the mouse (Mouse Controls): its rows are a list of their own
+    const mouse = [...document.querySelectorAll('#bar-panel .prow.go')].find((e) => e.querySelector('.rl').textContent.trim() === 'Mouse Controls');
+    if (mouse) {
+      mouse.click();
+      await wait(500);
+      sections[label + ' > Mouse Controls'] = rows();
+      document.querySelector('#bar-panel .prow.back').click();
+      await wait(500);
+    }
     const back = document.querySelector('#bar-panel .prow.back');
     if (back) { back.click(); await wait(500); }
   }
