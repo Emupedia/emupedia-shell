@@ -438,6 +438,8 @@ checks['the mouse screen lists the provider\'s buttons with their actions, and a
     await wait(500);
     await open('Controls');
     const controls = labels();
+    await open('Mouse Controls');
+    const mouseControls = labels();
     await open('Redefine mouse buttons');
     const screen = labels();
     await click('Right button');
@@ -446,9 +448,10 @@ checks['the mouse screen lists the provider\'s buttons with their actions, and a
     const after = { calls: window.__calls.slice(), screen: labels() };
     await click('Left button');
     await click('Nothing');
-    return { controls, screen, choices, after, calls: window.__calls, final: labels() };
+    return { controls, mouseControls, screen, choices, after, calls: window.__calls, final: labels() };
   })()`);
-  const ok = JSON.stringify(got.controls) === JSON.stringify(['Redefine keyboard keys', 'Redefine mouse buttons'])
+  const ok = JSON.stringify(got.controls) === JSON.stringify(['Redefine keyboard keys', 'Mouse Controls'])
+    && JSON.stringify(got.mouseControls) === JSON.stringify(['Redefine mouse buttons'])
     && JSON.stringify(got.screen) === JSON.stringify(['Left button = Use', 'Right button = Nothing'])
     && JSON.stringify(got.choices) === JSON.stringify(['Nothing', 'Movement (heading)', 'Move forward', 'Jump', 'Actions (heading)', 'Use'])
     && JSON.stringify(got.after) === JSON.stringify({ calls: [['MOUSE2', '+jump']], screen: ['Left button = Use', 'Right button = Jump'] })
@@ -1234,25 +1237,27 @@ checks['a game without volumesWatch is not read from again behind the volume sli
 };
 
 // ---- the mouse capture of a game that locks the pointer itself (options.capture, capture.js): the pointer lock is stubbed, and each request that reaches the browser is recorded with its element and options
-const MAKE_CAPTURE_SHELL = (capture) => `(async () => {
+// (rows: the game adds a row of its own to Mouse Controls, bar.menu.mouse.rows)
+const MAKE_CAPTURE_SHELL = (capture, rows = false) => `(async () => {
   localStorage.clear();
   window.__locks = [];
   Element.prototype.requestPointerLock = function (options) { window.__locks.push([this.id, JSON.stringify(options ?? null)]); return Promise.resolve(); };
   const { createCanvasShell } = await import('/web/canvas-shell.js');
-  window.__shell = createCanvasShell({ id: 't', canvas: document.getElementById('g'), stage: { label: 'Game' }, sdl: false, ${capture ? 'capture: true,' : ''} });
+  window.__shell = createCanvasShell({ id: 't', canvas: document.getElementById('g'), stage: { label: 'Game' }, sdl: false, ${capture ? 'capture: true,' : ''}${rows ? " bar: { menu: { mouse: { rows: (d) => { d.push({ kind: 'toggle', label: 'Mouse look', value: 'On', help: 'h', act() {} }); return d; } } } }," : ''} });
   window.__shell.show();
   window.__shell.start();
 })()`;
-checks['a game with options.capture has the Capture mouse button in its bar and Capture mouse on click in Controls, switched on; one without has neither'] = async () => {
+checks['a game with options.capture has the Capture mouse button in its bar and, in Controls, Mouse Controls with Capture mouse on click and Raw input, switched on; one without has neither'] = async () => {
   const look = async () => chrome.evaluate(`(async () => {
     ${ROWS}
     const button = document.getElementById('b-capture');
     document.querySelector('#b-settings').click();
     await wait(500);
     const top = rows().filter((r) => r.cls.includes('go')).map((r) => r.label);
-    let controls = [];
-    if (top.includes('Controls')) { await open('Controls'); controls = rows().filter((r) => !r.cls.includes('back') && !r.cls.includes('sep')).map((r) => [r.label, r.cls.includes('on') || r.value]); }
-    return { button: button ? button.getAttribute('aria-pressed') : null, controls, switchOn: document.getElementById('b-autocapture')?.getAttribute('aria-pressed') ?? null };
+    let controls = [], inControls = [];
+    const listed = () => rows().filter((r) => !r.cls.includes('back') && !r.cls.includes('sep')).map((r) => [r.label, r.cls.includes('on') || r.value]);
+    if (top.includes('Controls')) { await open('Controls'); inControls = listed().map(([label]) => label); if (inControls.includes('Mouse Controls')) { await open('Mouse Controls'); controls = listed(); } }
+    return { button: button ? button.getAttribute('aria-pressed') : null, controls, inControls, switchOn: document.getElementById('b-autocapture')?.getAttribute('aria-pressed') ?? null };
   })()`);
   await fresh();
   await chrome.evaluate(MAKE_CAPTURE_SHELL(true));
@@ -1260,8 +1265,67 @@ checks['a game with options.capture has the Capture mouse button in its bar and 
   await fresh();
   await chrome.evaluate(MAKE_CAPTURE_SHELL(false));
   const without = await look();
-  if (withIt.button !== 'false' || withIt.switchOn !== 'true' || !withIt.controls.some(([label]) => label === 'Capture mouse on click')) throw new Error(`with: ${JSON.stringify(withIt)}`);
-  if (without.button !== null || without.switchOn !== null || without.controls.length) throw new Error(`without: ${JSON.stringify(without)}`);
+  if (withIt.button !== 'false' || withIt.switchOn !== 'true' || JSON.stringify(withIt.inControls) !== JSON.stringify(['Mouse Controls']) || JSON.stringify(withIt.controls.map(([label]) => label)) !== JSON.stringify(['Capture mouse on click', 'Raw input'])) throw new Error(`with: ${JSON.stringify(withIt)}`);
+  if (without.button !== null || without.switchOn !== null || without.controls.length || without.inControls.length) throw new Error(`without: ${JSON.stringify(without)}`);
+};
+// Mouse Controls, in Controls, opened with the clicks of a player: the row labelled label is clicked
+const MOUSE_CLICK = (label) => `(async () => {
+  ${ROWS}
+  document.querySelector('#b-settings').click();
+  await wait(500);
+  await open('Controls');
+  await open('Mouse Controls');
+  const before = [...document.querySelectorAll('#bar-panel .prow:not(.back)')].map((e) => e.querySelector('.rl').textContent.trim() + (e.getAttribute('aria-checked') === 'true' ? ' on' : ''));
+  [...document.querySelectorAll('#bar-panel .prow')].find((e) => e.querySelector('.rl').textContent.trim() === ${JSON.stringify(label)}).click();
+  await wait(300);
+  const after = [...document.querySelectorAll('#bar-panel .prow:not(.back)')].map((e) => e.querySelector('.rl').textContent.trim() + (e.getAttribute('aria-checked') === 'true' ? ' on' : ''));
+  document.querySelector('#b-settings').click();
+  return { before, after };
+})()`;
+checks['Raw input, in Mouse Controls, is on until it is turned off: the game\'s lock and the Capture mouse button ask for the ordinary lock then (unadjustedMovement false), and it is kept as rawinput and off when the page is opened again'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_CAPTURE_SHELL(true));
+  const locks = () => chrome.evaluate('window.__locks.splice(0)');
+  const game = () => chrome.evaluate(`document.getElementById('g').requestPointerLock()`);
+  await game();
+  const on = await locks();
+  const rowsSeen = await chrome.evaluate(MOUSE_CLICK('Raw input'));
+  await game();
+  const off = await locks();
+  await chrome.evaluate(`document.getElementById('b-capture').click()`);
+  const button = await locks();
+  const kept = await chrome.evaluate(`localStorage.getItem('t.rawinput')`);
+  await fresh();                                                       // (the same browser, a new page: what was kept stays)
+  const again = await chrome.evaluate(`(async () => {
+    window.__locks = [];
+    Element.prototype.requestPointerLock = function (options) { window.__locks.push([this.id, JSON.stringify(options ?? null)]); return Promise.resolve(); };
+    const { createCanvasShell } = await import('/web/canvas-shell.js');
+    createCanvasShell({ id: 't', canvas: document.getElementById('g'), stage: { label: 'Game' }, sdl: false, capture: true });
+    await document.getElementById('g').requestPointerLock();
+    return window.__locks.splice(0);
+  })()`);
+  const raw = '{"unadjustedMovement":true}', ordinary = '{"unadjustedMovement":false}';
+  const ok = JSON.stringify(on) === JSON.stringify([['g', raw]]) && JSON.stringify(rowsSeen.before) === JSON.stringify(['Capture mouse on click on', 'Raw input on']) && JSON.stringify(rowsSeen.after) === JSON.stringify(['Capture mouse on click on', 'Raw input'])
+    && JSON.stringify(off) === JSON.stringify([['g', ordinary]]) && JSON.stringify(button) === JSON.stringify([['g', ordinary]]) && kept === '0' && JSON.stringify(again) === JSON.stringify([['g', ordinary]]);
+  if (!ok) throw new Error(`on ${JSON.stringify(on)}, rows ${JSON.stringify(rowsSeen)}, off ${JSON.stringify(off)}, the button ${JSON.stringify(button)}, kept ${kept}, opened again ${JSON.stringify(again)}`);
+};
+checks['the rows that the game adds to Mouse Controls (bar.menu.mouse.rows) come after Raw input; a game that has only those has Mouse Controls, in Controls, with them'] = async () => {
+  const list = async () => chrome.evaluate(`(async () => {
+    ${ROWS}
+    document.querySelector('#b-settings').click();
+    await wait(500);
+    await open('Controls');
+    const inControls = rows().filter((r) => !r.cls.includes('back')).map((r) => r.label);
+    await open('Mouse Controls');
+    return { inControls, mouse: rows().filter((r) => !r.cls.includes('back')).map((r) => r.label) };
+  })()`);
+  await fresh();
+  await chrome.evaluate(MAKE_CAPTURE_SHELL(true, true));
+  const both = await list();
+  await fresh();
+  await chrome.evaluate(MAKE_CAPTURE_SHELL(false, true));
+  const only = await list();
+  if (JSON.stringify(both) !== JSON.stringify({ inControls: ['Mouse Controls'], mouse: ['Capture mouse on click', 'Raw input', 'Mouse look'] }) || JSON.stringify(only) !== JSON.stringify({ inControls: ['Mouse Controls'], mouse: ['Mouse look'] })) throw new Error(`with the capture ${JSON.stringify(both)}, without ${JSON.stringify(only)}`);
 };
 checks['Capture mouse on click lets the game\'s requests for the pointer lock through, raw, and off holds them back; the Capture mouse button locks, raw, either way'] = async () => {
   await fresh();
@@ -1390,7 +1454,7 @@ checks['the rows of a full canvas game are the rows of the mapping table: those 
       Game: ['Export data', 'Import data…', 'Forget data'],
       Video: ['Scale', 'Effects', 'Brightness'],
       Sound: ['Master', 'Sound effects', 'Music'],
-      Controls: ['Redefine keyboard keys', 'Redefine mouse buttons'],
+      Controls: ['Redefine keyboard keys', 'Mouse Controls'],
       'User Interface': ['FPS counter', 'UI Scale', 'Vertical volume slider', 'Bar position', 'Minimal game bar', 'Minimal bar corner', 'Keep game bar visible', 'Ask before closing the page'],
     },
   };
