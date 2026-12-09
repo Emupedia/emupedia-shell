@@ -110,7 +110,7 @@ The same row in both kinds of game:
 | The game's own volumes | Rows that the game builds in `bar.menu.sound` | A list (`volumes`): a slider for each, which can follow the game's own screen (`volumesWatch`) |
 | Steer with, Touch controls | Yes | No |
 | Redefine keyboard keys, Redefine mouse buttons | On the INI file, which they write | On the game's provider, at once |
-| Capture mouse, Capture mouse on click, Raw input (Controls, Mouse Controls) | `input.js` locks the pointer | With `capture`: the game locks it, the shell keeps the button and the two settings |
+| Capture mouse, Capture mouse on click, Raw input (Controls, Mouse Controls) | `input.js` locks the pointer and keeps the two settings (`<id>.autocapture`, `<id>.rawinput`) | With `capture`: the game locks it, the shell keeps the button and the two settings (`capture.js`) |
 | Mouse Controls (a list in Controls: Redefine mouse buttons, Capture mouse on click, Raw input, then the game's own rows) | The mouse buttons of the INI file or of `keys`, and what `input.js` keeps | The mouse buttons of `keys`, `capture`, and the rows that the game builds in `bar.menu.mouse` |
 | FPS counter | The frames the page produced | The pictures the game drew |
 | Widescreen filler | Yes | With `aspect` |
