@@ -108,7 +108,8 @@ The same row in both kinds of game:
 | Brightness, Gamma | Brightness, a filter on the picture | Brightness, a filter on what shows, or the game's own Brightness and Gamma (`picture.light`) |
 | Master volume | The bar's | The bar's, set on the game's sound by the SDL kit |
 | The game's own volumes | Rows that the game builds in `bar.menu.sound` | A list (`volumes`): a slider for each, which can follow the game's own screen (`volumesWatch`) |
-| Steer with, Touch controls | Yes | No |
+| Steer with | Yes | No |
+| Touch controls (a list in Controls: Show controls, a separator, the game's own rows) | Show controls, Joystick sensitivity and the on-screen keyboard | Show controls of the model, and the rows that the game builds in `bar.menu.touch` |
 | Controls: Mouse controls, Keyboard controls, Touch controls, Gamepad controls, in that order, each a list of its own (a list that has nothing in it is not there) | Yes: Steer with first, then the lists | Yes; Gamepad controls is the game's own (`bar.menu.gamepad`) |
 | Keyboard controls (the game's own rows, a separator, Redefine keyboard keys) | The INI file, which it writes | The game's provider, at once, and the rows that the game builds in `bar.menu.keyboard` |
 | Capture mouse, Capture mouse on click, Raw input (Controls, Mouse controls) | `input.js` locks the pointer and keeps the two settings (`<id>.autocapture`, `<id>.rawinput`) | With `capture`: the game locks it, the shell keeps the button and the two settings (`capture.js`) |

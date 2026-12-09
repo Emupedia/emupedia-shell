@@ -1542,6 +1542,26 @@ checks['the rows that the game adds to Keyboard controls (bar.menu.keyboard.rows
   const alone = await seen('');
   if (JSON.stringify(withRows) !== JSON.stringify(['Builtin on-screen keyboard', '---', 'Redefine keyboard keys']) || JSON.stringify(alone) !== JSON.stringify(['Redefine keyboard keys'])) throw new Error(`with a row above it ${JSON.stringify(withRows)}, alone ${JSON.stringify(alone)}`);
 };
+checks['the rows that the game adds to Touch controls (bar.menu.touch.rows) follow Show controls'] = async () => {
+  await fresh();
+  await chrome.evaluate(`(async () => {
+    localStorage.clear();
+    const { createCanvasShell } = await import('/web/canvas-shell.js');
+    const model = '<label class="pick"><span>Show controls</span><select id="touchmode" aria-label="Show controls"><option value="auto">Automatic</option></select></label>';
+    const shell = createCanvasShell({ id: 't', canvas: document.getElementById('g'), stage: { label: 'Game', model }, sdl: false, bar: { menu: { touch: { rows: (d) => { d.push({ kind: 'toggle', label: 'Grid', value: 'On', help: 'h', act() {} }); return d; } } } } });
+    shell.show();
+    shell.start();
+  })()`);
+  const got = await chrome.evaluate(`(async () => {
+    ${ROWS}
+    document.querySelector('#b-settings').click();
+    await wait(500);
+    await open('Controls');
+    await open('Touch controls');
+    return [...document.querySelectorAll('#bar-panel .prow:not(.back)')].map((e) => e.querySelector('.rl').textContent.trim());
+  })()`);
+  if (JSON.stringify(got) !== JSON.stringify(['Show controls', 'Grid'])) throw new Error(`got ${JSON.stringify(got)}`);
+};
 // the failures of Export data and Import data (found by the review): they are told to the player, whatever the game rejects with
 const EXPORT_GAME = (files) => `{ data: { available: () => true, accept: ".zip", importable: () => false, read: async () => ({ lines: [], parts: {} }), apply: async () => {}, files: async () => { ${files} } }, menu: { game: { value: () => "", help: "h", rows: (d, ui) => ui.dataRows(d) } } }`;
 const EXPORT_CLICK = `(async () => {
