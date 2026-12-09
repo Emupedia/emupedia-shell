@@ -27,7 +27,12 @@ export function createNativeCapture(core, { raw } = {}) {
   // what a lock asks for: the game's own setting where it has one and can say (null while its engine is not up), the page's otherwise
   const isRaw = () => {
     const value = raw?.get?.();
-    return typeof value === 'boolean' ? value : rawInput;
+    if (typeof value !== 'boolean') return rawInput;
+    if (value !== rawInput) {                      // (the game's own screen can change it: what the page keeps follows, so that the next start has what the game said last)
+      rawInput = value;
+      prefs.set('rawinput', value ? '1' : '0');
+    }
+    return value;
   };
   core.rawInput = {
     get: isRaw,

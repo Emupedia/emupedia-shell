@@ -144,6 +144,7 @@ const tests = {
     const told = [];
     const t = setup({ raw: { get: () => value, set: (on) => { told.push(on); value = on; } } });
     assert.equal(t.core.rawInput.get(), false);                         // (the game says off; the page's own is on)
+    assert.equal(t.stored.get('rawinput'), '0');                        // (and what is kept follows the game's: its own screen can change it, and the next start has the last)
     await t.canvas.requestPointerLock();
     assert.deepEqual(t.calls, [ORDINARY]);
     t.core.rawInput.set(true);
@@ -151,7 +152,14 @@ const tests = {
     assert.equal(t.core.rawInput.get(), true);
     await t.canvas.requestPointerLock();
     assert.deepEqual(t.calls, [ORDINARY, RAW]);
-    value = null;                                                        // (its engine is not up: the page's setting, which the switch kept: on)
+    value = false;                                                       // (the game's own screen changed it: the lock asks as it says now, and it is kept)
+    await t.canvas.requestPointerLock();
+    assert.deepEqual(t.calls, [ORDINARY, RAW, ORDINARY]);
+    assert.equal(t.stored.get('rawinput'), '0');
+    value = true;
+    assert.equal(t.core.rawInput.get(), true);
+    assert.equal(t.stored.get('rawinput'), '1');
+    value = null;                                                        // (its engine is not up: the page's setting, which is what the game said last: on)
     assert.equal(t.core.rawInput.get(), true);
     t.core.rawInput.set(false);
     value = null;
