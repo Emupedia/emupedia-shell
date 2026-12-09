@@ -22,6 +22,18 @@ const tests = {
     assert.equal(await requestRawPointerLock(el), 'locked');
     assert.deepEqual(el.calls, [[{ unadjustedMovement: true }]]);
   },
+  'with raw movement off it asks the ordinary lock, said so, once, and passes on a refusal as it is': async () => {
+    const el = fake('ok');
+    assert.equal(await requestRawPointerLock(el, undefined, false), 'locked');
+    assert.deepEqual(el.calls, [[{ unadjustedMovement: false }]]);
+    const refused = fake('SecurityError');
+    await assert.rejects(requestRawPointerLock(refused, undefined, false), (e) => e.name === 'SecurityError');
+    assert.equal(refused.calls.length, 1);
+    // a caller's own function asks for the lock, and it is given the same
+    const asked = [];
+    await requestRawPointerLock(el, (...args) => { asked.push(args); return Promise.resolve('locked'); }, false);
+    assert.deepEqual(asked, [[{ unadjustedMovement: false }]]);
+  },
   'asks the ordinary way when raw movement is not supported': async () => {
     const el = fake('NotSupportedError', 'ok');
     assert.equal(await requestRawPointerLock(el), 'locked');
