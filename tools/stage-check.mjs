@@ -262,7 +262,7 @@ const BUILD_KEYS = `(async () => {
   const howTo = { ...(window.__howTo ? { more: () => '' } : {}), ...(window.__clusters ? { keyboard: clusters } : {}), ...(window.__note ? { mouseNote: 'Move the mouse to look around.' } : {}) };
   // (a row of the game's own in Mouse controls, bar.menu.mouse.rows)
   const gamepad = { rows: (d, ui) => { window.__axis ||= 's'; d.push(ui.choiceRow({ label: 'Axis 1', value: ({ s: 'Side', f: 'Forward' })[window.__axis], help: 'h', choices: () => [['s', 'Side'], ['f', 'Forward']].map(([id, label]) => ({ label, help: 'the ' + label, checked: window.__axis === id, set: () => { window.__axis = id; } })) })); return d; } };
-  const menu = { ...(Object.keys(howTo).length ? { howTo } : {}), ...(window.__gamepad ? { gamepad } : {}), ...(window.__mouseRows ? { mouse: { rows: (d) => { d.push({ kind: 'toggle', label: 'Mouse look', value: 'On', help: 'h', act() {} }); return d; } } } : {}) };
+  const menu = { ...(Object.keys(howTo).length ? { howTo } : {}), ...(window.__gamepad ? { gamepad } : {}), ...(window.__keyboardRows ? { keyboard: { rows: (d) => { d.push({ kind: 'toggle', label: 'Builtin on-screen keyboard', value: 'Off', help: 'h', act() {} }); return d; } } } : {}), ...(window.__mouseRows ? { mouse: { rows: (d) => { d.push({ kind: 'toggle', label: 'Mouse look', value: 'On', help: 'h', act() {} }); return d; } } } : {}) };
   createBar(core, { keys, about: { label: 'About G', help: 'h' }, ...(Object.keys(menu).length ? { menu } : {}) });
 })()`;
 // opens the screen of the keys, and some helpers to press keys while it waits
@@ -1524,6 +1524,23 @@ checks['a game can have a row that opens a list of choices of its own (ui.choice
   const ok = JSON.stringify(got.before) === JSON.stringify(['Axis 1 = Side']) && JSON.stringify(got.choices) === JSON.stringify(['Side *', 'Forward'])
     && JSON.stringify(got.after) === JSON.stringify(['Side', 'Forward *']) && got.axis === 'f' && JSON.stringify(got.back) === JSON.stringify(['Axis 1 = Forward']);
   if (!ok) throw new Error(`got ${JSON.stringify(got)}`);
+};
+checks['the rows that the game adds to Keyboard controls (bar.menu.keyboard.rows) come first, and Redefine keyboard keys is last, after a separator; alone it has none'] = async () => {
+  const seen = async (prefix) => {
+    await fresh();
+    await chrome.evaluate(prefix + BUILD_KEYS);
+    return chrome.evaluate(`(async () => {
+      ${ROWS}
+      document.querySelector('#b-settings').click();
+      await wait(500);
+      await open('Controls');
+      await open('Keyboard controls');
+      return [...document.querySelectorAll('#bar-panel .prow:not(.back), #bar-panel .sep')].map((e) => e.classList.contains('sep') ? '---' : e.querySelector('.rl').textContent.trim());
+    })()`);
+  };
+  const withRows = await seen('window.__keyboardRows = true;');
+  const alone = await seen('');
+  if (JSON.stringify(withRows) !== JSON.stringify(['Builtin on-screen keyboard', '---', 'Redefine keyboard keys']) || JSON.stringify(alone) !== JSON.stringify(['Redefine keyboard keys'])) throw new Error(`with a row above it ${JSON.stringify(withRows)}, alone ${JSON.stringify(alone)}`);
 };
 // the failures of Export data and Import data (found by the review): they are told to the player, whatever the game rejects with
 const EXPORT_GAME = (files) => `{ data: { available: () => true, accept: ".zip", importable: () => false, read: async () => ({ lines: [], parts: {} }), apply: async () => {}, files: async () => { ${files} } }, menu: { game: { value: () => "", help: "h", rows: (d, ui) => ui.dataRows(d) } } }`;
