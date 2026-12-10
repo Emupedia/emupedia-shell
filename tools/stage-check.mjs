@@ -1520,6 +1520,46 @@ checks['the cleanEdge settings rows have icons, the colour among them'] = async 
   })()`);
   if (JSON.stringify(got) !== JSON.stringify([['Slopes', true], ['Line width', true], ['Highest colour', true]])) throw new Error(`got ${JSON.stringify(got)}`);
 };
+checks['the way back stays at the top of a long list while it is scrolled, nothing shows above it, and a row that the keyboard goes to is not under it'] = async () => {
+  await fresh();
+  await chrome.evaluate(`(async () => {
+    localStorage.clear();
+    const { createCanvasShell } = await import('/web/canvas-shell.js');
+    const rows = (d) => { for (let i = 1; i <= 30; i++) d.push({ kind: 'action', label: 'Row ' + i, act() {} }); return d; };
+    const shell = createCanvasShell({ id: 't', canvas: document.getElementById('g'), stage: { label: 'Game' }, sdl: false, bar: { menu: { game: { value: () => '', help: 'h', rows } } } });
+    shell.show();
+    shell.start();
+  })()`);
+  const got = await chrome.evaluate(`(async () => {
+    ${ROWS}
+    document.querySelector('#b-settings').click();
+    await wait(500);
+    await open('Game');
+    await wait(600);
+    const panel = document.querySelector('#bar-panel'), head = () => panel.querySelector('.prow.back');
+    const inBack = (y) => !!document.elementFromPoint(panel.getBoundingClientRect().left + panel.clientWidth / 2, y)?.closest('.prow.back');
+    const out = { scrolls: panel.scrollHeight > panel.clientHeight + 100 };
+    const at = () => { const r = panel.getBoundingClientRect(), h = head().getBoundingClientRect(); return { top: h.top - (r.top + panel.clientTop), left: h.left - (r.left + panel.clientLeft) }; };
+    out.rest = Math.abs(at().top - at().left) <= 1;
+    panel.scrollTop = panel.scrollHeight;
+    await wait(200);
+    const p = panel.getBoundingClientRect(), b = head().getBoundingClientRect();
+    out.offset = Math.round(b.top - (p.top + panel.clientTop));
+    out.onTop = inBack(p.top + panel.clientTop + 1) && inBack(b.top + b.height / 2);
+    const bg = getComputedStyle(head()).backgroundColor; out.solid = bg !== 'transparent' && !bg.endsWith(', 0)');
+    const first = [...panel.querySelectorAll('.prow:not(.back)')][0];
+    first.scrollIntoView({ block: 'nearest' });
+    await wait(200);
+    out.clear = first.getBoundingClientRect().top >= head().getBoundingClientRect().bottom - 1;
+    panel.scrollTop = panel.scrollHeight;
+    await wait(100);
+    head().click();
+    await wait(500);
+    out.went = !panel.querySelector('.prow.back');
+    return out;
+  })()`);
+  if (!got.scrolls || !got.rest || got.offset !== 0 || !got.onTop || !got.solid || !got.clear || !got.went) throw new Error(`got ${JSON.stringify(got)}`);
+};
 checks['Redefine mouse buttons comes last in Mouse controls, after a separator, when there is anything above it, and has none when it is alone'] = async () => {
   const seen = async (prefix) => {
     await fresh();
