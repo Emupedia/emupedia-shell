@@ -5,6 +5,7 @@
 // --snapshot writes build/stage-indexed.html, the stage as it is for a game with the 320x200 picture (what Raptor has), from the code as it is now: make it before a change
 // to dom.js, and the check "the picture kind is as it was" then shows that the change left that kind alone.
 
+import zlib from 'node:zlib';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,6 +34,12 @@ const IDS = `(() => {
   const model = [...document.querySelectorAll('#settings-model [id]')].map((e) => e.id).filter((id) => !id.startsWith('help-'));
   return { stage: all.filter((id) => !model.includes(id) && id !== 'settings-model' && !id.startsWith('help-')).sort(), model: model.sort() };
 })()`;
+const pixelAt = async (x, y) => {
+  const png = Buffer.from((await chrome.send('Page.captureScreenshot', { format: 'png', clip: { x, y, width: 1, height: 1, scale: 1 } })).data, 'base64');
+  const data = [];
+  for (let at = 8; at < png.length; at += png.readUInt32BE(at) + 12) if (png.toString('latin1', at + 4, at + 8) === 'IDAT') data.push(png.subarray(at + 8, at + 8 + png.readUInt32BE(at)));
+  return [...zlib.inflateSync(Buffer.concat(data)).subarray(1, 4)];
+};
 const BUILD_DOS = `(async () => { const { buildStage } = await import('/web/dom.js'); buildStage(document.querySelector('main'), { label: 'x', model: '', about: '' }); })()`;
 const BUILD_CANVAS = `(async () => { const { buildStage } = await import('/web/dom.js'); buildStage(document.querySelector('main'), { canvas: document.getElementById('g'), label: 'Game', model: '', about: '' }); })()`;
 
@@ -1559,6 +1566,40 @@ checks['the way back stays at the top of a long list while it is scrolled, nothi
     return out;
   })()`);
   if (!got.scrolls || !got.rest || got.offset !== 0 || !got.onTop || !got.solid || !got.clear || !got.went) throw new Error(`got ${JSON.stringify(got)}`);
+};
+checks['a highlighted row scrolled under the way back shows nowhere, not even at its rounded corners, and the scroll bar of the panel is thin'] = async () => {
+  await fresh();
+  await chrome.evaluate(`(async () => {
+    localStorage.clear();
+    const { createCanvasShell } = await import('/web/canvas-shell.js');
+    const rows = (d) => { for (let i = 1; i <= 30; i++) d.push({ kind: 'action', label: 'Row ' + i, act() {} }); return d; };
+    const shell = createCanvasShell({ id: 't', canvas: document.getElementById('g'), stage: { label: 'Game' }, sdl: false, bar: { menu: { game: { value: () => '', help: 'h', rows } } } });
+    shell.show();
+    shell.start();
+  })()`);
+  const corners = await chrome.evaluate(`(async () => {
+    ${ROWS}
+    document.querySelector('#b-settings').click();
+    await wait(500);
+    await open('Game');
+    await wait(700);
+    const panel = document.querySelector('#bar-panel');
+    panel.scrollTop = 200;
+    await wait(100);
+    const head = panel.querySelector('.prow.back').getBoundingClientRect();
+    // the row that lies under the top of the way back is drawn in red, as a highlighted one is in the accent
+    const under = [...panel.querySelectorAll('.prow:not(.back)')].find((e) => { const r = e.getBoundingClientRect(); return r.top <= head.top + 1 && r.bottom > head.top + 12; });
+    if (!under) { panel.scrollTop += 20; await wait(100); }
+    const row = under || [...panel.querySelectorAll('.prow:not(.back)')].find((e) => { const r = e.getBoundingClientRect(); return r.top <= head.top + 1 && r.bottom > head.top + 12; });
+    row.style.transition = 'none';
+    row.style.background = 'rgb(255, 0, 0)';
+    await wait(300);
+    return { found: !!row, points: [[head.left + 1, head.top + 1], [head.right - 2, head.top + 1]], thin: getComputedStyle(panel).scrollbarWidth };
+  })()`);
+  const seen = [];
+  for (const [x, y] of corners.points) seen.push(await pixelAt(x, y));
+  const red = seen.filter(([r, g]) => r > 180 && g < 90);
+  if (!corners.found || red.length || corners.thin !== 'thin') throw new Error(`got ${JSON.stringify({ ...corners, seen })}`);
 };
 checks['Redefine mouse buttons comes last in Mouse controls, after a separator, when there is anything above it, and has none when it is alone'] = async () => {
   const seen = async (prefix) => {
