@@ -1225,8 +1225,8 @@ const ICON = {
   steer: '<path d="M12 3l7 17-7-4-7 4 7-17z"/>',
   keyboard: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
   mouse: '<rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 3v7M6 10h12"/>',
-  mouseL: '<rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 3v7M6 10h12M6 10a6 6 0 0 1 6-7v7H6z"/>',
-  mouseR: '<rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 3v7M6 10h12M18 10a6 6 0 0 0-6-7v7h6z"/>',
+  mouseL: '<rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 3v7M6 10h12"/><path d="M6 10a6 6 0 0 1 6-7v7H6z" fill="currentColor"/>',
+  mouseR: '<rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 3v7M6 10h12"/><path d="M18 10a6 6 0 0 0-6-7v7h6z" fill="currentColor"/>',
   mouseM: '<rect x="6" y="3" width="12" height="18" rx="6"/><path d="M6 10h12M12 5.5v3.5"/>',
   gauge: '<path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-6"/>',
   wide: '<rect x="2" y="5.5" width="20" height="13" rx="2"/><path d="M6.5 12h11M9 9.5L6.5 12 9 14.5M15 9.5l2.5 2.5-2.5 2.5"/>',       // (Widescreen filler: the drawing of its button of the bar, dom.js; the rows that have a button have its drawing, the stage check compares them)
