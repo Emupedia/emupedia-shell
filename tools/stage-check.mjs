@@ -1601,6 +1601,26 @@ checks['a highlighted row scrolled under the way back shows nowhere, not even at
   const red = seen.filter(([r, g]) => r > 180 && g < 90);
   if (!corners.found || red.length || corners.thin !== 'thin') throw new Error(`got ${JSON.stringify({ ...corners, seen })}`);
 };
+checks['the descriptions of the scalers and screen effects say what each one does, not who made it, where it comes from or when'] = async () => {
+  await fresh();
+  await chrome.evaluate(BUILD_DOS);
+  const found = await chrome.evaluate(`(async () => {
+    const texts = [];
+    const take = (root) => texts.push(...[...root.querySelectorAll('[title], [data-help]')].flatMap((e) => [e.getAttribute('title'), e.dataset.help].filter(Boolean)));
+    for (const id of ['scaling', 'scale', 'effect']) take(document.querySelector('#' + id).closest('label').parentNode.querySelector('#' + id).closest('label'));
+    for (const id of ['scaling', 'scale', 'effect']) texts.push(document.querySelector('#' + id).closest('label').title);
+    const video = await import('/web/canvas-video.js');
+    const holder = document.createElement('div');
+    holder.innerHTML = video.canvasVideoModel({ picture: true });
+    take(holder.querySelector('#effect').closest('label'));
+    texts.push(holder.querySelector('#effect').closest('label').title);
+    const names = ['Johnston', 'Mazzoleni', 'Sp00kyFox', 'guest(r)', 'Hawkynt', 'crashGG', 'McGuire', 'Gagiu', 'Kreed', 'Medina', 'Schickel', 'Stepin', 'Hyllian', 'Zenju', 'Joshua Street', 'Welsh', 'Scognamiglio', 'Xenowhirl', 'torcado', 'Feck', 'Kopf', 'Lischinski', 'Themaister', 'cgwg', 'Lottes', 'Hogan',
+      'SameBoy', 'AdvanceMAME', 'ScummVM', 'DOSBox', 'Snes9x', 'FNES', 'PixelFilterJS', 'Pixel Studio', 'oldest'];
+    const dated = texts.filter((text) => /(^|[^0-9x])(19|20)[0-9]{2}([^0-9x]|$)/.test(text)).map((text) => text.slice(0, 40));
+    return { texts: texts.length, named: names.filter((name) => texts.some((text) => text.includes(name))), dated, empty: texts.filter((text) => text.length < 8).length };
+  })()`);
+  if (found.texts < 120 || found.named.length || found.dated.length || found.empty) throw new Error(`got ${JSON.stringify(found)}`);
+};
 checks['Redefine mouse buttons comes last in Mouse controls, after a separator, when there is anything above it, and has none when it is alone'] = async () => {
   const seen = async (prefix) => {
     await fresh();
