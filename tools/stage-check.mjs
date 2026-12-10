@@ -951,7 +951,7 @@ checks['a canvas game with an Aspect ratio, a Renderer, a Frame rate and its own
   })()`);
   const labels = got.map((r) => r.label);
   const renderer = got.find((r) => r.label === 'Renderer'), rate = got.find((r) => r.label === 'Frame rate'), shape = got.find((r) => r.label === 'Aspect ratio');
-  if (JSON.stringify(labels) !== JSON.stringify(['Renderer', 'Frame rate', 'Aspect ratio', 'Scale', 'Effects', 'Brightness', 'Gamma'])
+  if (JSON.stringify(labels) !== JSON.stringify(['Renderer', 'Frame rate', 'Aspect ratio', 'Scale', 'Scaler', 'Effects', 'Brightness', 'Gamma'])
     || renderer.value !== 'WebGL 2' || !renderer.disabled || rate.value !== 'Display rate' || shape.value !== 'Stretch to fill' || got.some((r) => !r.icon)) {       // (every row has its icon, as in Raptor's list)
     throw new Error(`got ${JSON.stringify(got)}`);
   }
@@ -1465,14 +1465,14 @@ checks['the rows of a full canvas game are the rows of the mapping table: those 
     top: ['Game', 'Video', 'Sound', 'Controls', 'User Interface', 'How to play', 'About'],
     sections: {
       Game: ['Export data', 'Import data…', 'Forget data'],
-      Video: ['Scale', 'Effects', 'Brightness'],
+      Video: ['Scale', 'Scaler', 'Effects', 'Brightness'],
       Sound: ['Master', 'Sound effects', 'Music'],
       Controls: ['Mouse controls', 'Keyboard controls'],
       'User Interface': ['FPS counter', 'UI Scale', 'Vertical volume slider', 'Bar position', 'Minimal game bar', 'Minimal bar corner', 'Keep game bar visible', 'Ask before closing the page'],
     },
   };
-  // the rows it marks "not built": the scaler, its scale, the renderer, the frame rate, the sub-pixel scroll, the shape, the widescreen filler, steering, touch, Capture mouse
-  const notBuilt = ['Scaler', 'Renderer', 'Frame rate', 'Sub-pixel scroll', 'Aspect ratio', 'Widescreen filler', 'Steer with', 'Touch controls', 'Capture mouse', 'Capture mouse on click', 'Scanlines'];
+  // the rows it marks "not built": the scale of the 320x200 picture, the renderer, the frame rate, the sub-pixel scroll, the shape, the widescreen filler, steering, touch, Capture mouse
+  const notBuilt = ['Renderer', 'Frame rate', 'Sub-pixel scroll', 'Aspect ratio', 'Widescreen filler', 'Steer with', 'Touch controls', 'Capture mouse', 'Capture mouse on click', 'Scanlines'];
   const all = [...got.top, ...Object.values(got.sections).flat()];
   const present = notBuilt.filter((label) => all.includes(label));
   if (JSON.stringify(got) !== JSON.stringify(want) || present.length) throw new Error(`got ${JSON.stringify(got)}\n      expected ${JSON.stringify(want)}\n      rows that are marked not built and are there: ${JSON.stringify(present)}`);
@@ -1613,6 +1613,7 @@ checks['the descriptions of the scalers and screen effects say what each one doe
     const holder = document.createElement('div');
     holder.innerHTML = video.canvasVideoModel({ picture: true });
     take(holder.querySelector('#effect').closest('label'));
+    take(holder.querySelector('#scaling').closest('label'));
     texts.push(holder.querySelector('#effect').closest('label').title);
     const names = ['Johnston', 'Mazzoleni', 'Sp00kyFox', 'guest(r)', 'Hawkynt', 'crashGG', 'McGuire', 'Gagiu', 'Kreed', 'Medina', 'Schickel', 'Stepin', 'Hyllian', 'Zenju', 'Joshua Street', 'Welsh', 'Scognamiglio', 'Xenowhirl', 'torcado', 'Feck', 'Kopf', 'Lischinski', 'Themaister', 'cgwg', 'Lottes', 'Hogan',
       'SameBoy', 'AdvanceMAME', 'ScummVM', 'DOSBox', 'Snes9x', 'FNES', 'PixelFilterJS', 'Pixel Studio', 'oldest'];
@@ -1620,6 +1621,89 @@ checks['the descriptions of the scalers and screen effects say what each one doe
     return { texts: texts.length, named: names.filter((name) => texts.some((text) => text.includes(name))), dated, empty: texts.filter((text) => text.length < 8).length };
   })()`);
   if (found.texts < 120 || found.named.length || found.dated.length || found.empty) throw new Error(`got ${JSON.stringify(found)}`);
+};
+checks['FSR 1 enlarges the picture with smooth edges and leaves the flat colours as they are'] = async () => {
+  await fresh();
+  await chrome.evaluate(`(async () => {
+    localStorage.clear();
+    window.__errors = [];
+    addEventListener('error', (e) => window.__errors.push(e.message));
+    const { buildStage } = await import('/web/dom.js');
+    const g = document.getElementById('g');
+    g.width = 200; g.height = 112;
+    const c = g.getContext('2d');
+    // black above a diagonal, white below it, and a red and a mid grey patch: flat colours around a slanted edge
+    c.fillStyle = '#000'; c.fillRect(0, 0, 200, 112);
+    c.fillStyle = '#fff'; c.beginPath(); c.moveTo(0, 112); c.lineTo(200, 20); c.lineTo(200, 112); c.fill();
+    c.fillStyle = '#c00000'; c.fillRect(10, 10, 40, 30);
+    c.fillStyle = '#808080'; c.fillRect(70, 10, 40, 30);
+    // a slanted yellow stripe on dark grey: nothing past those two colours may come of it (a halo along the edge would)
+    c.fillStyle = '#202020'; c.fillRect(126, 1, 73, 43);
+    c.fillStyle = '#808000'; c.beginPath(); c.moveTo(134, 36); c.lineTo(186, 8); c.lineTo(194, 14); c.lineTo(142, 40); c.fill();
+    buildStage(document.querySelector('main'), { canvas: g, label: 'G', model: '', about: '' });
+    document.getElementById('stage').hidden = false;
+    const frame = document.getElementById('frame');
+    frame.style.cssText = 'width: 800px; height: 448px; min-width: 0';
+    window.__problems = [];
+    const { createDisplay } = await import('/web/display.js');
+    window.__display = createDisplay({ frame, source: g, keepBuffer: true, onProblem: (m) => window.__problems.push(m) });
+    window.__display.show('fsr');
+  })()`);
+  await chrome.waitFor(`window.__display.copies >= 3`, 15000, 'three copies');
+  const got = await chrome.evaluate(`(() => {
+    const d = document.querySelector('#frame canvas.display');
+    const gl = d.getContext('webgl2');
+    // (x, y) as on the screen, from the top left: the display's rows go from the bottom
+    const px = (x, y) => { const a = new Uint8Array(4); gl.readPixels(x, d.height - 1 - y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, a); return [a[0], a[1], a[2]]; };
+    let edge = 0;
+    for (let x = 0; x < d.width; x++) { const [v] = px(x, 300); if (v > 40 && v < 215) edge++; }
+    let halos = 0;
+    for (let y = 28; y < 152; y += 1) for (let x = 528; x < 776; x += 1) { const [r, g, b] = px(x, y); if (r > 131 || g > 131 || b > 35 || r < 29 || g < 29) halos++; }
+    return { halos, size: [d.width, d.height], white: px(760, 420), black: px(480, 20), red: px(120, 100), grey: px(360, 100), edge, errors: window.__errors, problems: window.__problems };
+  })()`);
+  const near = (p, q) => p.every((v, i) => Math.abs(v - q[i]) <= 3);
+  if (got.problems.length || got.errors.length || !near(got.white, [255, 255, 255]) || !near(got.black, [0, 0, 0]) || !near(got.red, [192, 0, 0]) || !near(got.grey, [128, 128, 128]) || got.edge < 1 || got.halos) throw new Error(`got ${JSON.stringify(got)}`);
+};
+checks['a canvas game that can take a size has a Scaler list, and FSR 1 draws only for a smaller picture with no screen effect'] = async () => {
+  await fresh();
+  await chrome.evaluate(`(async () => {
+    localStorage.clear();
+    const { createCanvasShell } = await import('/web/canvas-shell.js');
+    const g = document.getElementById('g');
+    const c = g.getContext('2d');
+    const paint = () => { c.fillStyle = '#ff0000'; c.fillRect(0, 0, g.width, g.height); requestAnimationFrame(paint); };
+    requestAnimationFrame(paint);
+    window.__shell = createCanvasShell({ id: 't', canvas: g, stage: { label: 'Game' }, sdl: false, picture: { size(w, h) { g.width = w; g.height = h; } } });
+    window.__shell.show();
+    window.__shell.start();
+    document.getElementById('frame').style.cssText = 'width: 800px; height: 448px; min-width: 0';
+    window.__shell.picture.apply();
+  })()`);
+  const got = await chrome.evaluate(`(async () => {
+    ${ROWS}
+    const out = {};
+    const pick = async (id, value) => { const select = document.getElementById(id); select.value = value; select.dispatchEvent(new Event('change', { bubbles: true })); await wait(700); };
+    const shows = () => document.getElementById('frame').classList.contains('effect');
+    document.querySelector('#b-settings').click(); await wait(500); await open('Video');
+    out.rows = rows().filter((r) => !r.cls.includes('back') && !r.cls.includes('sep')).map((r) => r.label + ' ' + r.value).slice(0, 2);
+    document.querySelector('#b-settings').click(); await wait(300);
+    await pick('scaling', 'fsr');
+    out.atFull = shows();
+    await pick('picturesize', '2');
+    out.smaller = shows();
+    await pick('effect', 'grayscale');
+    const d = () => { const canvas = document.querySelector('#frame canvas.display'); const gl = canvas.getContext('webgl2'); const a = new Uint8Array(4); gl.readPixels(canvas.width >> 1, canvas.height >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, a); return [a[0], a[1], a[2]]; };
+    out.effectDraws = shows();
+    await pick('effect', 'off');
+    out.back = shows();
+    await pick('scaling', 'pixel');
+    out.pixel = shows();
+    out.kept = localStorage.getItem('t.scaling');
+    return out;
+  })()`);
+  const want = { rows: ['Scale 1x', 'Scaler Pixelated (nearest)'], atFull: false, smaller: true, effectDraws: true, back: true, pixel: false, kept: 'pixel' };
+  got.rows = got.rows.map((r) => r.replace(/ [(][0-9×]+[)]$/, ''));
+  if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`got ${JSON.stringify(got)}`);
 };
 checks['Redefine mouse buttons comes last in Mouse controls, after a separator, when there is anything above it, and has none when it is alone'] = async () => {
   const seen = async (prefix) => {
@@ -1786,14 +1870,14 @@ const VIDEO_ROWS = `(async () => {
   return rows().filter((r) => !r.cls.includes('back') && !r.cls.includes('sep')).map((r) => r.label);
 })()`;
 
-checks['the Video section of a canvas shell has Scale, Effects and Brightness, and no Scale without a picture option'] = async () => {
+checks['the Video section of a canvas shell has Scale, Scaler, Effects and Brightness, and no Scale or Scaler without a picture option'] = async () => {
   await fresh();
   await chrome.evaluate(MAKE_VIDEO_SHELL(true));
   const withPicture = await chrome.evaluate(VIDEO_ROWS);
   await fresh();
   await chrome.evaluate(MAKE_VIDEO_SHELL(false));
   const without = await chrome.evaluate(VIDEO_ROWS);
-  if (JSON.stringify(withPicture) !== JSON.stringify(['Scale', 'Effects', 'Brightness']) || JSON.stringify(without) !== JSON.stringify(['Effects', 'Brightness'])) {
+  if (JSON.stringify(withPicture) !== JSON.stringify(['Scale', 'Scaler', 'Effects', 'Brightness']) || JSON.stringify(without) !== JSON.stringify(['Effects', 'Brightness'])) {
     throw new Error(`with: ${JSON.stringify(withPicture)}, without: ${JSON.stringify(without)}`);
   }
 };
