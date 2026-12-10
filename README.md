@@ -103,7 +103,7 @@ The same row in both kinds of game:
 | Frame rate | Original, Smooth 60, Smooth 120, or the rate of the screen | The game's own choices, the rate of the screen last (`picture.frameRate`) |
 | Aspect ratio | 4:3, 16:10 (square pixels), Stretch to fill | 4:3, 16:10, 16:9, 21:9, Stretch to fill (`aspect`) |
 | Scale | The multiple of 320x200 that the scaler makes, 2x to 8x | The fraction of the window the game draws at, 1x, 0.5x, 0.33x, 0.25x, each with the resolution it gives (`picture`) |
-| Scaler | The scalers of the 320x200 picture | For a smaller Scale: Pixelated or FSR 1 (`fsr-shader.js`), with `picture` |
+| Scaler | The scalers of the 320x200 picture | For a smaller Scale: Pixelated, or any GPU scaler of the same list (`scaler-runner.js`; FSR 1 is `fsr-shader.js`), with `picture` |
 | Scanlines, Sub-pixel scroll | Yes | No: the game draws at the size of the window |
 | Effects | Scanlines, and the screen effects over the scaler | The screen effects over the game's canvas |
 | Brightness, Gamma | Brightness, a filter on the picture | Brightness, a filter on what shows, or the game's own Brightness and Gamma (`picture.light`) |
@@ -293,8 +293,9 @@ loop (an Emscripten main loop does): a WebGL canvas that keeps no picture may no
 so the display asks for each of its frames from a timer, which puts its callback after the game's in every frame, whichever loop began first. The game's
 canvas stays in the layout with the keyboard focus and the pointer lock but is not painted (`opacity: 0`) while the display shows, and the display takes no pointer events. With no effect
 there is no display canvas and nothing is copied. The pixels of the game's canvas are the cells of an effect, so the effects that draw cells (the CRT, LCD and handheld ones) show
-little when the game draws at the size of the window: that is what `picture` is for. With it the player also chooses how a smaller picture is enlarged, the Scaler: Pixelated (nearest, the browser's, the default) or FSR 1,
-which the same display draws with `fsr-shader.js` (the enlargement and the sharpening of FSR 1 in one pass); at 1x there is nothing to enlarge and it draws nothing, and while a screen effect is on the effect draws the picture instead. With it the player chooses a Scale of 1x, 0.5x, 0.33x or 0.25x of the window, each label saying the resolution it gives ("0.5x (960×540)", as Raptor's Scale of 2x to 8x of its 320x200 picture does: "3x (960×600)"); the shell calls
+little when the game draws at the size of the window: that is what `picture` is for. With it the player also chooses how a smaller picture is enlarged, the Scaler: Pixelated (nearest, the browser's, the default), or one of the GPU scalers, family for family as the 320x200 game has them (the list is
+taken from `dom.js`; the browser's other ways and Depixelizing, which is made on the processor, are left out). The same display runs them: FSR 1 at the size of the window with `fsr-shader.js`, the others with `scaler-runner.js`, loaded with their code the first time one is chosen, at the smallest size
+they make that is at least the display's, smoothed down to it; cleanEdge has its settings. At 1x there is nothing to enlarge and nothing is drawn, and while a screen effect is on the effect draws the picture instead. With it the player chooses a Scale of 1x, 0.5x, 0.33x or 0.25x of the window, each label saying the resolution it gives ("0.5x (960×540)", as Raptor's Scale of 2x to 8x of its 320x200 picture does: "3x (960×600)"); the shell calls
 `picture.size(width, height)` with the frame's box in CSS pixels over the divisor (no device pixel ratio in it: see the `picture` option), and the page calls `shell.picture.apply()` once the game is up (Full asks nothing until another size
 was chosen). A game that takes the size of the window again when the window changes (the Xash3D engine does) is told again 100 ms after the frame's box stops changing. The smaller picture
 is stretched with sharp pixels. The choices are kept as `<id>.effect`, `<id>.picturesize` and `<id>.brightness`. What an effect costs on a real graphics card is measured by the

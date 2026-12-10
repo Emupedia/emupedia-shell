@@ -1705,6 +1705,78 @@ checks['a canvas game that can take a size has a Scaler list, and FSR 1 draws on
   got.rows = got.rows.map((r) => r.replace(/ [(][0-9×]+[)]$/, ''));
   if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`got ${JSON.stringify(got)}`);
 };
+// the scaler lists of the two kinds of game: the families and their values
+const SCALER_LISTS = `(async () => {
+  const { buildStage } = await import('/web/dom.js');
+  const main = document.querySelector('main');
+  buildStage(main, { label: 'x', model: '', about: '' });
+  const read = (select) => [...select.children].map((e) => e.tagName === 'OPTGROUP' ? { family: e.label, values: [...e.children].map((o) => o.value) } : { value: e.value });
+  const picture = read(main.querySelector('#scaling'));
+  const video = await import('/web/canvas-video.js');
+  const holder = document.createElement('div');
+  holder.innerHTML = video.canvasVideoModel({ picture: true });
+  const select = holder.querySelector('#scaling');
+  const texts = [...select.querySelectorAll('optgroup, option')].map((e) => e.dataset.help + ' ' + (e.tagName === 'OPTION' ? e.textContent : ''));
+  const shaders = await import('/web/scaler-shaders.js'), passes = await import('/web/scaler-passes.js');
+  const unknown = [...select.querySelectorAll('option')].map((o) => o.value).filter((v) => v !== 'pixel' && !(v in shaders.SCALER_IDS) && !passes.passDefinition(v));
+  return { picture, canvas: read(select), worded: texts.filter((t) => /GPU renderer|Any Scale|320x200|[(]GPU|The default[.]/.test(t) && !t.startsWith('Nearest')).map((t) => t.slice(0, 80)), unknown, settings: holder.querySelectorAll('#ce-slopes, #ce-width, #ce-color').length };
+})()`;
+checks['a canvas game has the GPU scalers of the 320x200 game, family for family, without the ways of the browser, Depixelizing and the words about renderers and factors'] = async () => {
+  await fresh();
+  const got = await chrome.evaluate(SCALER_LISTS);
+  const want = [{ value: 'pixel' }, ...got.picture.filter((e) => e.family && e.family !== 'Native' && e.family !== 'Vector')];
+  if (JSON.stringify(got.canvas) !== JSON.stringify(want) || got.worded.length || got.unknown.length || got.settings !== 3) throw new Error(`got ${JSON.stringify({ canvas: got.canvas.length, want: want.length, worded: got.worded, unknown: got.unknown, settings: got.settings })}`);
+};
+checks['every scaler in the list of a canvas game draws its picture on the display, a flat colour staying itself'] = async () => {
+  await fresh();
+  const values = (await chrome.evaluate(SCALER_LISTS)).canvas.flatMap((e) => e.values ?? [e.value]).filter((v) => v !== 'pixel');
+  await fresh();
+  await chrome.evaluate(`(async () => {
+    localStorage.clear();
+    const { buildStage } = await import('/web/dom.js');
+    const g = document.getElementById('g');
+    g.width = 80; g.height = 50;
+    const c = g.getContext('2d');
+    c.fillStyle = '#c02020'; c.fillRect(0, 0, 80, 50);
+    c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(50, 50); c.lineTo(80, 10); c.lineTo(80, 50); c.fill();
+    buildStage(document.querySelector('main'), { canvas: g, label: 'G', model: '', about: '' });
+    document.getElementById('stage').hidden = false;
+    const frame = document.getElementById('frame');
+    frame.style.cssText = 'width: 160px; height: 100px; min-width: 0';
+    window.__problems = [];
+    const { createDisplay } = await import('/web/display.js');
+    window.__display = createDisplay({ frame, source: g, keepBuffer: true, onProblem: (m) => window.__problems.push(m) });
+  })()`);
+  const bad = [];
+  for (const name of values) {
+    const start = await chrome.evaluate(`window.__display.copies`);
+    await chrome.evaluate(`window.__display.show(${JSON.stringify(name)})`);
+    try { await chrome.waitFor(`window.__display.copies >= ${start} + 3 || window.__problems.length`, 90000, name); } catch { bad.push(`${name}: drew nothing`); continue; }
+    const got = await chrome.evaluate(`(() => { const d = document.querySelector('#frame canvas.display'); const gl = d.getContext('webgl2'); const a = new Uint8Array(4); gl.readPixels(30, d.height - 1 - 20, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, a); return { px: [a[0], a[1], a[2]], problems: window.__problems.splice(0) }; })()`);
+    // (Bilinear+ with gamma makes the first pixel of every four 14/16 as bright, and the one read is such a one)
+    const flat = name === 'bilinearplusgamma' ? [168, 28, 28] : [192, 32, 32];
+    if (got.problems.length || got.px.some((v, i) => Math.abs(v - flat[i]) > 6)) bad.push(`${name}: ${JSON.stringify(got)}`);
+  }
+  if (values.length < 50 || bad.length) throw new Error(`${values.length} scalers; ${bad.slice(0, 8).join(' | ')}`);
+};
+checks['cleanEdge in a canvas game has its settings under its family, and they are kept'] = async () => {
+  await fresh();
+  await chrome.evaluate(`(async () => {
+    localStorage.clear();
+    const { createCanvasShell } = await import('/web/canvas-shell.js');
+    const shell = createCanvasShell({ id: 't', canvas: document.getElementById('g'), stage: { label: 'Game' }, sdl: false, picture: { size() {} } });
+    shell.show();
+    shell.start();
+  })()`);
+  const got = await chrome.evaluate(`(async () => {
+    ${ROWS}
+    document.querySelector('#b-settings').click(); await wait(500); await open('Video'); await open('Scaler'); await open('RotSprite and cleanEdge');
+    const labels = [...document.querySelectorAll('#bar-panel .prow:not(.back), #bar-panel .prange')].map((e) => e.querySelector('.rl').textContent.trim());
+    await open('Slopes');
+    return { labels, kept: localStorage.getItem('t.ce-slopes') };
+  })()`);
+  if (JSON.stringify(got) !== JSON.stringify({ labels: ['RotSprite, 8x', 'Fast RotSprite, 3x', 'cleanEdge', 'Slopes', 'Line width', 'Highest colour'], kept: '0' })) throw new Error(`got ${JSON.stringify(got)}`);
+};
 checks['Redefine mouse buttons comes last in Mouse controls, after a separator, when there is anything above it, and has none when it is alone'] = async () => {
   const seen = async (prefix) => {
     await fresh();
