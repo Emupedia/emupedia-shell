@@ -1269,6 +1269,7 @@ const ICON = {
   list: '<path d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/>',
   hand: '<path d="M8 13V6a1.5 1.5 0 0 1 3 0v5.5M11 11V4.5a1.5 1.5 0 0 1 3 0V11M14 11.5V6a1.5 1.5 0 0 1 3 0v8.5c0 3.9-2.6 6.5-6 6.5-2.6 0-4.4-1.2-5.8-3.6L3.4 14a1.5 1.5 0 0 1 2.5-1.6L8 14.5V13"/>',
   power: '<path d="M12 3v9M6.8 6.8a8 8 0 1 0 10.4 0"/>',
+  brush: '<path d="M20.5 3.5c-3.8 1.3-7.8 4.8-10 8.5l1.5 1.5c3.7-2.2 7.2-6.2 8.5-10z"/><path d="M10.3 12.4c-2.3.1-3.8 1.6-3.8 3.9 0 1.7-1.2 2.9-3 3.2 1 1 2.4 1.5 3.9 1.5 2.8 0 4.7-2 4.5-4.7"/>',
   lambda: '<path d="M6.9 2.5V5.5H9.4L10.4 8.7 2.8 20.5H6.6L12 12.5 15.6 21.5 21.2 19.7 20.3 17 17.7 17.8 11.6 2.5z"/>',       // (the outline of the lambda of Orange_lambda.svg on Wikimedia Commons, as a line drawing)
 };
 // which icon goes with which row, by its label (a row can also name its own with `icon`; the game adds its own labels in menu.icons); the rows of a choice
