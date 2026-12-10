@@ -1664,7 +1664,7 @@ checks['FSR 1 enlarges the picture with smooth edges and leaves the flat colours
   const near = (p, q) => p.every((v, i) => Math.abs(v - q[i]) <= 3);
   if (got.problems.length || got.errors.length || !near(got.white, [255, 255, 255]) || !near(got.black, [0, 0, 0]) || !near(got.red, [192, 0, 0]) || !near(got.grey, [128, 128, 128]) || got.edge < 1 || got.halos) throw new Error(`got ${JSON.stringify(got)}`);
 };
-checks['a canvas game that can take a size has a Scaler list, and FSR 1 draws only for a smaller picture with no screen effect'] = async () => {
+checks['a canvas game that can take a size has a Scaler list: FSR 1 draws at any Scale, the other scalers for a smaller picture, and a screen effect comes first'] = async () => {
   await fresh();
   await chrome.evaluate(`(async () => {
     localStorage.clear();
@@ -1689,6 +1689,9 @@ checks['a canvas game that can take a size has a Scaler list, and FSR 1 draws on
     document.querySelector('#b-settings').click(); await wait(300);
     await pick('scaling', 'fsr');
     out.atFull = shows();
+    await pick('scaling', 'xbr');
+    out.otherAtFull = shows();
+    await pick('scaling', 'fsr');
     await pick('picturesize', '2');
     out.smaller = shows();
     await pick('effect', 'grayscale');
@@ -1701,7 +1704,7 @@ checks['a canvas game that can take a size has a Scaler list, and FSR 1 draws on
     out.kept = localStorage.getItem('t.scaling');
     return out;
   })()`);
-  const want = { rows: ['Scale 1x', 'Scaler Pixelated (nearest)'], atFull: false, smaller: true, effectDraws: true, back: true, pixel: false, kept: 'pixel' };
+  const want = { rows: ['Scale 1x', 'Scaler Pixelated (nearest)'], atFull: true, otherAtFull: false, smaller: true, effectDraws: true, back: true, pixel: false, kept: 'pixel' };
   got.rows = got.rows.map((r) => r.replace(/ [(][0-9×]+[)]$/, ''));
   if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`got ${JSON.stringify(got)}`);
 };
@@ -1776,6 +1779,34 @@ checks['cleanEdge in a canvas game has its settings under its family, and they a
     return { labels, kept: localStorage.getItem('t.ce-slopes') };
   })()`);
   if (JSON.stringify(got) !== JSON.stringify({ labels: ['RotSprite, 8x', 'Fast RotSprite, 3x', 'cleanEdge', 'Slopes', 'Line width', 'Highest colour'], kept: '0' })) throw new Error(`got ${JSON.stringify(got)}`);
+};
+checks['FSR 1 at the size of the picture only sharpens it, within the colours beside each pixel, and leaves flat areas as they are'] = async () => {
+  await fresh();
+  await chrome.evaluate(`(async () => {
+    localStorage.clear();
+    const { buildStage } = await import('/web/dom.js');
+    const g = document.getElementById('g');
+    g.width = 200; g.height = 112;
+    const c = g.getContext('2d');
+    // a soft edge: flat at 64, up through 80, 128 and 176, flat at 192
+    for (let x = 0; x < 200; x++) { const v = x < 100 ? 64 : x === 100 ? 80 : x === 101 ? 128 : x === 102 ? 176 : 192; c.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')'; c.fillRect(x, 0, 1, 112); }
+    buildStage(document.querySelector('main'), { canvas: g, label: 'G', model: '', about: '' });
+    document.getElementById('stage').hidden = false;
+    const frame = document.getElementById('frame');
+    frame.style.cssText = 'width: 200px; height: 112px; min-width: 0; min-height: 0';
+    window.__problems = [];
+    const { createDisplay } = await import('/web/display.js');
+    window.__display = createDisplay({ frame, source: g, keepBuffer: true, onProblem: (m) => window.__problems.push(m) });
+    window.__display.show('fsr');
+  })()`);
+  await chrome.waitFor(`window.__display.copies >= 3`, 15000, 'three copies');
+  const got = await chrome.evaluate(`(() => {
+    const d = document.querySelector('#frame canvas.display'), gl = d.getContext('webgl2');
+    const px = (x) => { const a = new Uint8Array(4); gl.readPixels(x, 50, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, a); return a[0]; };
+    return { size: [d.width, d.height], row: [50, 100, 101, 102, 150].map(px), problems: window.__problems };
+  })()`);
+  const [low, below, middle, above, high] = got.row;
+  if (got.problems.length || got.size[0] !== 200 || low !== 64 || high !== 192 || below > 78 || below < 64 || above < 178 || above > 192 || Math.abs(middle - 128) > 2) throw new Error(`got ${JSON.stringify(got)}`);
 };
 checks['Redefine mouse buttons comes last in Mouse controls, after a separator, when there is anything above it, and has none when it is alone'] = async () => {
   const seen = async (prefix) => {
