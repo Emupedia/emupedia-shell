@@ -247,9 +247,9 @@ the game itself, and a change applies at once:
 
 ```js
 keys: {
-  actions: [{ id: '+forward', label: 'Move forward', group: 'Movement', help: '…' }],   // what a key can do; the array may be filled in when the game has its own list
+  actions: [{ id: '+forward', label: 'Move forward', group: 'Movement', help: '…', icon: 'up' }],   // what a key can do (icon: a name of the shell's table, drawn on each of its rows); the array may be filled in when the game has its own list
   slots: 2,                                  // keys shown for an action (an action with more keys shows them all, and an empty row to add another)
-  mouse: { buttons: [{ key: 'MOUSE1', label: 'Left button' }] },                       // optional: Redefine mouse buttons, each button takes one action from a list
+  mouse: { buttons: [{ key: 'MOUSE1', label: 'Left button', icon: 'mouseL' }] },       // optional: Redefine mouse buttons, each button takes one action from a list
   live: true,
   available() { return true; },              // optional: false until the game has its actions (Controls has no keys rows meanwhile)
   fromEvent(event) { return { key: 'w' }; }, // { key } for a key press, or { refused: 'why' } (the bar says why and keeps waiting)

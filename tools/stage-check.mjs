@@ -1470,6 +1470,56 @@ checks['the rows of a full canvas game are the rows of the mapping table: those 
   const present = notBuilt.filter((label) => all.includes(label));
   if (JSON.stringify(got) !== JSON.stringify(want) || present.length) throw new Error(`got ${JSON.stringify(got)}\n      expected ${JSON.stringify(want)}\n      rows that are marked not built and are there: ${JSON.stringify(present)}`);
 };
+checks['the remapping rows have the icons that the game names: an action in each of its rows, a mouse button and the head of its list, and Leave this key empty'] = async () => {
+  await fresh();
+  await chrome.evaluate(FULL_SHELL.replace("label: 'Move forward', group: 'Movement' }", "label: 'Move forward', group: 'Movement', icon: 'up' }").replace("label: 'Primary attack', group: 'Actions' }", "label: 'Primary attack', group: 'Actions', icon: 'target' }").replace("label: 'Left mouse button' }", "label: 'Left mouse button', icon: 'mouseL' }"));
+  const got = await chrome.evaluate(`(async () => {
+    ${ROWS}
+    const drawing = (e) => e?.querySelector('.ico svg')?.innerHTML ?? null;
+    const row = (label) => [...document.querySelectorAll('#bar-panel .prow')].find((e) => e.querySelector('.rl')?.textContent.trim() === label);
+    const out = {};
+    document.querySelector('#b-settings').click();
+    await wait(500);
+    await open('Controls');
+    await open('Keyboard controls');
+    await open('Redefine keyboard keys');
+    out.keys = ['Move forward', 'Move forward (key 2)', 'Primary attack'].map((label) => drawing(row(label)));
+    row('Move forward').click();
+    await wait(300);
+    out.empty = drawing(row('Leave this key empty'));
+    row('Leave this key empty').click();
+    await wait(300);
+    await back(); await back();
+    await open('Mouse controls');
+    await open('Redefine mouse buttons');
+    out.button = drawing(row('Left mouse button'));
+    row('Left mouse button').click();
+    await wait(500);
+    out.head = drawing(document.querySelector('#bar-panel .prow.back'));
+    return out;
+  })()`);
+  const [forward, second, attack] = got.keys;
+  if (!forward || forward !== second || !attack || attack === forward || !got.empty || !got.button || got.head !== got.button) throw new Error(`got ${JSON.stringify(got)}`);
+};
+checks['the cleanEdge settings rows have icons, the colour among them'] = async () => {
+  await fresh();
+  await chrome.evaluate(`(async () => {
+    localStorage.clear();
+    const { createCanvasShell } = await import('/web/canvas-shell.js');
+    const rows = (d) => { d.push({ kind: 'toggle', label: 'Slopes', value: 'On', act() {} }, { kind: 'range', label: 'Line width', min: 0, max: 2, step: 1, get: () => 1, set() {} }, { kind: 'colour', label: 'Highest colour', get: () => '#ffffff', set() {} }); return d; };
+    const shell = createCanvasShell({ id: 't', canvas: document.getElementById('g'), stage: { label: 'Game' }, sdl: false, bar: { menu: { game: { value: () => '', help: 'h', rows } } } });
+    shell.show();
+    shell.start();
+  })()`);
+  const got = await chrome.evaluate(`(async () => {
+    ${ROWS}
+    document.querySelector('#b-settings').click();
+    await wait(500);
+    await open('Game');
+    return [...document.querySelectorAll('#bar-panel .prow:not(.back), #bar-panel .prange')].map((e) => [e.querySelector('.rl').textContent.trim(), !!e.querySelector('.ico svg')]);
+  })()`);
+  if (JSON.stringify(got) !== JSON.stringify([['Slopes', true], ['Line width', true], ['Highest colour', true]])) throw new Error(`got ${JSON.stringify(got)}`);
+};
 checks['Redefine mouse buttons comes last in Mouse controls, after a separator, when there is anything above it, and has none when it is alone'] = async () => {
   const seen = async (prefix) => {
     await fresh();
