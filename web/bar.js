@@ -923,7 +923,8 @@ function describeGameKeys(d) {
     d.push({ kind: 'grp', label: group });
     for (const action of actions) {
       const have = by.get(action.id);
-      for (let slot = 0, rows = Math.max(gameKeys.slots, have.length + 1); slot < rows; slot++) {       // (a row for every key it has, and always an empty one to add another)
+      // a row for every key it has, and an empty one to add another, except where the game keeps a single key an action (slots 1)
+      for (let slot = 0, rows = gameKeys.slots === 1 ? Math.max(1, have.length) : Math.max(gameKeys.slots, have.length + 1); slot < rows; slot++) {
         const key = have[slot];
         const listening = capturing?.game?.action === action.id && capturing.game.slot === slot;
         d.push({
