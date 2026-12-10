@@ -927,7 +927,7 @@ function describeGameKeys(d) {
         const key = have[slot];
         const listening = capturing?.game?.action === action.id && capturing.game.slot === slot;
         d.push({
-          kind: 'bind', label: slot ? `${action.label} (key ${slot + 1})` : action.label, value: listening ? 'Press a key…' : key === undefined ? '—' : gameKeys.label(key),
+          kind: 'bind', icon: action.icon, label: slot ? `${action.label} (key ${slot + 1})` : action.label, value: listening ? 'Press a key…' : key === undefined ? '—' : gameKeys.label(key),
           listening, help: action.help || '', act: () => startGameCapture(action.id, slot),
         });
       }
@@ -940,12 +940,12 @@ function describeGameKeys(d) {
 // the mouse buttons of a game that has its own bindings: what each does, and a list of the actions to choose from
 function describeGameMouse(d) {
   const bindings = gameKeys.read();
-  for (const { key, label } of gameKeys.mouse.buttons) {
+  for (const { key, label, icon } of gameKeys.mouse.buttons) {
     const command = bindings[key];
     d.push({
-      kind: 'go', label, value: command === undefined ? 'Nothing' : actionName(command),
+      kind: 'go', label, icon, value: command === undefined ? 'Nothing' : actionName(command),
       help: `What the ${label.toLowerCase()} does in the game.`,
-      act: () => { view = { label, parent: view, mouseChoice: key }; render(true); },
+      act: () => { view = { label, icon, parent: view, mouseChoice: key }; render(true); },
     });
   }
   return d;
@@ -1109,7 +1109,7 @@ function canvasVideoValue() {
 function describe() {
   const d = [];
   if (view) {
-    d.push({ kind: 'back', label: view.label, act: () => { stopCapture(); gameKeysNote = ''; view = view.parent || null; render(true); } });
+    d.push({ kind: 'back', label: view.label, icon: view.icon, act: () => { stopCapture(); gameKeysNote = ''; view = view.parent || null; render(true); } });
     if (view.html !== undefined) { d.push({ kind: 'text', html: view.html }); return d; }
     if (view.bind === 'video') return describeVideo(d);
     if (view.bind === 'effects') return describeEffects(d);
@@ -1264,6 +1264,11 @@ const ICON = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/>',
   eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/>',
   contrast: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/>',
+  image: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="8.5" cy="9.5" r="1.7"/><path d="M4 17.5l5-5 3.5 3.5 3-3 5 5"/>',
+  type: '<path d="M5 8V5h14v3M12 5v14M9 19h6"/>',
+  list: '<path d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01"/>',
+  hand: '<path d="M8 13V6a1.5 1.5 0 0 1 3 0v5.5M11 11V4.5a1.5 1.5 0 0 1 3 0V11M14 11.5V6a1.5 1.5 0 0 1 3 0v8.5c0 3.9-2.6 6.5-6 6.5-2.6 0-4.4-1.2-5.8-3.6L3.4 14a1.5 1.5 0 0 1 2.5-1.6L8 14.5V13"/>',
+  power: '<path d="M12 3v9M6.8 6.8a8 8 0 1 0 10.4 0"/>',
   lambda: '<path d="M6.9 2.5V5.5H9.4L10.4 8.7 2.8 20.5H6.6L12 12.5 15.6 21.5 21.2 19.7 20.3 17 17.7 17.8 11.6 2.5z"/>',       // (the outline of the lambda of Orange_lambda.svg on Wikimedia Commons, as a line drawing)
 };
 // which icon goes with which row, by its label (a row can also name its own with `icon`; the game adds its own labels in menu.icons); the rows of a choice
@@ -1273,7 +1278,7 @@ const ICON_OF = {
   'Renderer': 'chip', 'Frame rate': 'stopwatch', 'Aspect ratio': 'ratio', 'Scale': 'zoom', 'Scaler': 'grid', 'Scanlines': 'lines', 'Effects': 'effects', 'Screen effect': 'effects', 'Brightness': 'sun', 'Gamma': 'contrast', 'Sub-pixel scroll': 'vmove',
   'Master': 'volume', 'Vertical volume slider': 'vmove',
   'Steer with': 'steer', 'Touch controls': 'joystick', 'Show controls': 'eye', 'Joystick sensitivity': 'gauge', 'Redefine keyboard keys': 'keyboard', 'Redefine mouse buttons': 'mouse', 'Mouse controls': 'mouse', 'Keyboard controls': 'keyboard', 'Gamepad controls': 'gamepad', 'Raw input': 'bolt', 'Left button': 'mouseL', 'Right button': 'mouseR', 'Middle button': 'mouseM',
-  'Reset the keys': 'reset', 'Reset the buttons': 'reset', 'Restart the game': 'reset',
+  'Reset the keys': 'reset', 'Reset the buttons': 'reset', 'Leave this key empty': 'trash', 'Slopes': 'delta', 'Line width': 'lines', 'Highest colour': 'contrast', 'Restart the game': 'reset',
   'Saved Data': 'save', 'Export data': 'download', 'Import data…': 'upload', 'Forget data': 'trash',
   'FPS counter': 'gauge', 'Widescreen filler': 'wide', 'Capture mouse on click': 'capture', 'UI Scale': 'expand', 'Bar position': 'dock', 'Minimal game bar': 'minibar', 'Minimal bar corner': 'corner', 'Keep game bar visible': 'pin', 'Ask before closing the page': 'shield', 'On-screen keyboard': 'keyboard',
   'About Emupedia': 'emupedia', 'How to play': 'book',
@@ -1318,6 +1323,8 @@ function node(item) {
     input.type = 'color'; input.value = item.get();
     input.setAttribute('aria-label', item.label);
     input.addEventListener('input', () => { value.textContent = input.value; item.set(input.value); });
+    const drawn = iconNode(item);
+    if (drawn) row.append(drawn);
     row.append(label, input, value);
     return row;
   }
