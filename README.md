@@ -5,7 +5,7 @@
 >
 > **EmuShell was made with AI, from the first line to the last.** The page and its menus, the renderers, the ports of the pixel-art scalers, the keyboard, mouse and
 > touch input, the tools and every word of this documentation were written by an AI (Claude, through Claude Code), with a human giving the directions and trying out
-> the results. It was **slopcoded**: it was not written by hand and has not had a human code review. It works in the checks it was given, in the two games that use
+> the results. It was **slopcoded**: it was not written by hand and has not had a human code review. It works in the checks it was given, in the three games that use
 > it, but read it with that in mind.
 >
 > **Not AI work:** the algorithms the scalers are ports of (their authors are in [`native/scalers/NOTICE.md`](native/scalers/NOTICE.md)),
@@ -17,8 +17,10 @@ adds it as a git submodule, gives it its own menu rows, texts and data, and keep
 - [emupedia-game-raptor](https://github.com/Emupedia/emupedia-game-raptor): Raptor: Call of the Shadows, a DOS game with a 320x200 picture, through `createShell`. The first user.
 - [emupedia-game-half-life1](https://github.com/Emupedia/emupedia-game-half-life1): Half-Life 1, on the Xash3D FWGS engine built to WebAssembly, a game that draws its own canvas,
   through `createCanvasShell` ([below](#games-with-their-own-canvas)).
+- [emupedia-game-tyrian](https://github.com/Emupedia/emupedia-game-tyrian): Tyrian 2.1 (freeware), on OpenTyrian compiled to WebAssembly, with a 320x200 picture, through `createShell`. Its keys are the game's
+  own, given to the bar as a provider (`bar.keys`), where Raptor's are an INI file.
 
-**Try it live**, with nothing to install: [Raptor](https://emupedia.net/emupedia-game-raptor/) (its shareware episode) and
+**Try it live**, with nothing to install: [Raptor](https://emupedia.net/emupedia-game-raptor/) (its shareware episode), [Tyrian](https://emupedia.net/emupedia-game-tyrian/) (the freeware Tyrian 2.1) and
 [Half-Life 1](https://emupedia.net/emupedia-game-half-life1/) (its menu has Hazard Course, the Uplink and Day One demos and Half-Life: Retail; Deathmatch is not there yet).
 
 ![EmuShell's settings panel, open at Video, over a running mission](screenshots/settings.png)
@@ -30,7 +32,7 @@ along the bottom.*
 
 *On a phone: a virtual joystick wherever the thumb lands, Fire and the game's other buttons at the right, Esc and Pause at the left.*
 
-The pictures show Raptor: Call of the Shadows (shareware), a game by Cygnus Studios published by Apogee; its art is theirs and is not part of EmuShell. Likewise Half-Life is Valve's and its engine here is Xash3D FWGS (after Unkle Mike's Xash3D): neither is part of EmuShell.
+The pictures show Raptor: Call of the Shadows (shareware), a game by Cygnus Studios published by Apogee; its art is theirs and is not part of EmuShell. Likewise Half-Life is Valve's and its engine here is Xash3D FWGS (after Unkle Mike's Xash3D): neither is part of EmuShell. Tyrian was made by Eclipse Software and published by Epic MegaGames, and is freeware since 2004; OpenTyrian is its open-source port: neither is part of EmuShell either.
 
 Plain ES modules: nothing to build or bundle for the page.
 
@@ -48,7 +50,7 @@ Plain ES modules: nothing to build or bundle for the page.
   every shortcut but F11, Ctrl+W does not close it at all. *Ask before closing the page* in the settings turns this off. (A page cannot stop Ctrl+W in an ordinary
   tab: the browser keeps it for itself.)
 - **A game with its own canvas (Half-Life 1):** the same game bar and settings around a game that draws itself and reads its own keyboard and mouse: the game's own
-  volumes, Redefine keyboard keys, Brightness and the screen effects, export and import of saved data, with none of the 320x200 picture code. See
+  volumes, Redefine keyboard keys, Brightness, the screen effects and the GPU scalers for a smaller picture, export and import of saved data, without the 320x200 picture, input and touch code. See
   [Games with their own canvas](#games-with-their-own-canvas).
 
 ## One interface, two entry points
@@ -59,16 +61,16 @@ help text, and a game shows only the rows it can honour. What a game gives the s
 
 | | `createShell` (`shell.js`) | `createCanvasShell` (`canvas-shell.js`) |
 |---|---|---|
-| For | A game with a 320x200 8-bit picture and DOS input: Raptor | A game that draws its own canvas and reads its own keyboard and mouse: Half-Life 1 (Xash3D, Emscripten, SDL2) |
+| For | A game with a 320x200 8-bit picture and DOS input: Raptor, Tyrian | A game that draws its own canvas and reads its own keyboard and mouse: Half-Life 1 (Xash3D, Emscripten, SDL2) |
 | What the game gives the shell | Its WebAssembly module: the picture (`_wasm_get_fb`, `_wasm_get_pal`) and where to send keys and the pointer (`_wasm_key_event`, `_wasm_pointer_event`) | Its canvas, which is moved into the stage, and as options what it can do: sizes, volumes, key bindings |
 | Who draws the picture | The shell (`video.js`): the scalers, the renderers, scanlines, effects, shapes, the sub-pixel scroll | The game. The shell asks it for a size (Scale), puts an effect over its canvas (`display.js`), gives it a shape (`aspect.js`) and a brightness |
 | Who reads the input | The shell: `input.js` (set 1 scancodes, the pointer lock, Steer with) and `touch.js` | The game. The shell keeps the bar's own keys from it (`native.js`), keeps the Capture mouse of the bar if it is asked to (`capture.js`) and asks the browser for the keys in fullscreen |
-| Remapping | The game's INI file (`bar.ini`, `bar.remap`) | A keys provider that the game answers live (`keys`) |
+| Remapping | The game's INI file (`bar.ini`, `bar.remap`: Raptor), or a keys provider (`bar.keys`: Tyrian) | A keys provider that the game answers live (`keys`) |
 | Sound | `shell.sound.attach(audio)` | The SDL kit (`sdl: true`), and the game's own volumes as a list (`volumes`) |
-| Code the page downloads | 33 modules, about 850 KB of source | 24 modules, about 280 KB of source; the effects load only when one is chosen |
+| Code the page downloads | 35 modules, about 860 KB of source | 24 modules, about 290 KB of source; the code of the scalers and effects (about 510 KB more) loads only when one is chosen |
 
-They are separate in what the game side is, and one in what the player sees. Neither calls the other, and neither imports the other's picture or input code: a page that uses one downloads none of the
-other's scalers, renderers or SDL kit (the size of the code is the reason there are two entry points and not one with a switch). Both build the same stage, core, bar and page:
+They are separate in what the game side is, and one in what the player sees. Neither calls the other. `createShell` itself imports none of the canvas side or the SDL kit (a game may take a part, as Tyrian takes `volumes.js`); a page that uses
+`createCanvasShell` downloads none of the picture, input or touch code, and the scaler code only when a scaler or effect is chosen (the size of the code is the reason there are two entry points and not one with a switch). Both build the same stage, core, bar and page:
 
 ```
  the game's page
@@ -90,8 +92,8 @@ other's scalers, renderers or SDL kit (the size of the code is the reason there 
 
 **How the panel knows what a game can do.** `dom.js` holds the settings model: real controls, hidden, with fixed ids (`#scaling`, `#scale`, `#shape`, `#renderer`, `#effect`, `#brightness`, `#gamma`,
 `#picturesize`, `#control`, `#touchmode`, `#fpsshow` and the rest). `bar.js` builds the panel from them and never asks which entry point made them: a row is built for each control it finds, and a
-section is listed when it has a row. The stage of `createShell` has the whole model; the stage of `createCanvasShell` has a smaller one (`buildStage` with `canvas`: no 320x200 canvas, no scaler,
-no steering, no touch) and the controls for what the game gave (`canvasVideoModel` for `picture`, `aspect` and `light`, `volumeControls` for `volumes`). What makes a control work is the entry point's own
+section is listed when it has a row. The stage of `createShell` has the whole model; the stage of `createCanvasShell` has a smaller one (`buildStage` with `canvas`: no 320x200 canvas, no
+scanlines, no steering) and the controls for what the game gave (`canvasVideoModel` for `picture`, `aspect` and `light`, `volumeControls` for `volumes`). What makes a control work is the entry point's own
 (`video.js` and `input.js` on one side; `canvas-video.js`, `capture.js`, `volumes.js` and `native.js` on the other). The label of a row decides its icon (`ICON_OF` in `bar.js`), and its help text comes with the control or from `TEXTS`
 there, so the same row is the same to the player in every game.
 
@@ -108,16 +110,16 @@ The same row in both kinds of game:
 | Effects | Scanlines, and the screen effects over the scaler | The screen effects over the game's canvas |
 | Brightness, Gamma | Brightness, a filter on the picture | Brightness, a filter on what shows, or the game's own Brightness and Gamma (`picture.light`) |
 | Master volume | The bar's | The bar's, set on the game's sound by the SDL kit |
-| The game's own volumes | Rows that the game builds in `bar.menu.sound` | A list (`volumes`): a slider for each, which can follow the game's own screen (`volumesWatch`) |
+| The game's own volumes | Rows that the game builds in `bar.menu.sound` (Raptor), or `volumes.js` called by the game (Tyrian) | A list (`volumes`): a slider for each, which can follow the game's own screen (`volumesWatch`) |
 | Steer with | Yes | No |
 | Touch controls (a list in Controls: Show controls, a separator, the game's own rows) | Show controls, Joystick sensitivity and the on-screen keyboard | Show controls of the model, and the rows that the game builds in `bar.menu.touch` |
 | Controls: Mouse controls, Keyboard controls, Touch controls, Gamepad controls, in that order, each a list of its own (a list that has nothing in it is not there) | Yes: Steer with first, then the lists | Yes; Gamepad controls is the game's own (`bar.menu.gamepad`) |
-| Keyboard controls (the game's own rows, a separator, Redefine keyboard keys) | The INI file, which it writes | The game's provider, at once, and the rows that the game builds in `bar.menu.keyboard` |
+| Keyboard controls (the game's own rows, a separator, Redefine keyboard keys) | The INI file, which it writes (Raptor), or the game's provider (Tyrian) | The game's provider, at once, and the rows that the game builds in `bar.menu.keyboard` |
 | Capture mouse, Capture mouse on click, Raw input (Controls, Mouse controls) | `input.js` locks the pointer and keeps the two settings (`<id>.autocapture`, `<id>.rawinput`) | With `capture`: the game locks it, the shell keeps the button and the two settings (`capture.js`) |
 | Mouse controls (a list in Controls: the game's own rows, Raw input, Capture mouse on click, a separator, Redefine mouse buttons) | The mouse buttons of the INI file or of `keys`, and what `input.js` keeps | The mouse buttons of `keys`, `capture`, and the rows that the game builds in `bar.menu.mouse` |
 | FPS counter | The frames the page produced | The pictures the game drew |
 | Widescreen filler | Yes | With `aspect` |
-| How to play | The keys as they are in the INI file, on key pictures, and the game's own sections | The keys as they are bound in the provider, on the same key pictures, laid out in the same way |
+| How to play | The keys as they are in the INI file or the provider, on key pictures, and the game's own sections | The keys as they are bound in the provider, on the same key pictures, laid out in the same way |
 | Saved Data, Forget data, Ask before closing, UI Scale, Bar position, Minimal bar, About | The same | The same |
 
 A page with several games under one `id` (Half-Life's four menu entries) uses one shell, and tells it with `refreshVolumes()` that another game has started.
@@ -125,7 +127,7 @@ A page with several games under one `id` (Half-Life's four menu entries) uses on
 **Not one yet.** What stands between the two today, so that a change to the interface can be made once:
 - The game side of the API: a module with exports, or a canvas with options. A game that is neither (a paletted picture of another size, or a picture with its own canvas that the shell should still scale) fits neither as it is.
 - Two routes of remapping in `bar.js`: the INI file and the provider. The INI file could be wrapped as a provider.
-- Raptor's volume sliders are controls of its own `stage.model` with rows that it builds in `bar.menu.sound`; the `volumes` list would give it the same rows.
+- `createShell` has no `volumes` option: Raptor's volume sliders are controls of its own `stage.model` with rows that it builds in `bar.menu.sound`, and Tyrian calls `volumes.js` itself.
 - Two stages made from one template: `buildStage` with `canvas` takes the lines of the picture's stage and model that a canvas game has no use for, by their ids (`dom.js`).
 - Brightness and the starting values of rows that are alike (Raptor 115% and a filter; a canvas game 100%, or its own).
 
@@ -237,8 +239,8 @@ shell.stop();                           // when it ends
 | `fullscreenKeys` | The keys the browser is asked to give the game in fullscreen (Keyboard Lock): `['Escape']` unless the game says otherwise. A game played with Ctrl and a letter adds `KeyW`, `KeyT` and `KeyN`, the letters the browser keeps for tabs and windows. |
 | `sdl` | `true` for an Emscripten and SDL2 game: installs the SDL kit (below), and the shell's master volume and mute are set on the game's sound. Call it before the game starts. |
 
-The settings panel lists only what the game has. A game with its own canvas has no scaler, steering or keys of an INI file yet, so its first list is the game's own section (if
-`bar.menu.game` gives one), Video (Effects and Brightness, and Scale with `picture`), Sound, User Interface and About; Controls and How to play appear when the model has
+The settings panel lists only what the game has. A game with its own canvas has no steering or keys of an INI file, so its first list is the game's own section (if
+`bar.menu.game` gives one), Video (Effects and Brightness, and Scale and Scaler with `picture`), Sound, User Interface and About; Controls and How to play appear when the model has
 something to put in them. The stage has no Capture mouse,
 Widescreen filler or Aspect ratio button unless the game asks for them (aspect, capture: with capture the shell keeps the button and Controls, Capture mouse on click); otherwise the game owns the pointer lock. Keys typed in the bar and its panel, and the release of the mouse button over them, are stopped on the stage
 before they bubble up to `window`, where an SDL game listens, so that they do not move the player.
@@ -312,7 +314,7 @@ one-time script `wasm/bench-effects.mjs` of the Half-Life page.
 
 - `createShell`: the picture is 320x200: the scalers' sizes are fixed to it (`SC_MAXW`, `SC_MAXH` in C; `PICTURE_W`, `PICTURE_H` in the shaders).
 - `createShell`: keys and the key names are those of a PC (set 1 scancodes).
-- `createCanvasShell`: no scalers, renderers or scanlines (it has the screen effects and Brightness), no touch controls, no Capture mouse button, and a game's keys are remapped only through a `keys` provider (no INI file, no scancodes).
+- `createCanvasShell`: no renderers or scanlines, scalers only for a smaller Scale (the GPU ones, with `picture`), no touch controls of the shell's own (the game builds its rows and controls), the Capture mouse button only with `capture`, and a game's keys are remapped only through a `keys` provider (no INI file, no scancodes).
 
 ## Folders
 
