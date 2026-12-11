@@ -923,7 +923,8 @@ function describeGameKeys(d) {
     d.push({ kind: 'grp', label: group });
     for (const action of actions) {
       const have = by.get(action.id);
-      for (let slot = 0, rows = Math.max(gameKeys.slots, have.length + 1); slot < rows; slot++) {       // (a row for every key it has, and always an empty one to add another)
+      // a row for every key it has, and an empty one to add another, except where the game keeps a single key an action (slots 1)
+      for (let slot = 0, rows = gameKeys.slots === 1 ? Math.max(1, have.length) : Math.max(gameKeys.slots, have.length + 1); slot < rows; slot++) {
         const key = have[slot];
         const listening = capturing?.game?.action === action.id && capturing.game.slot === slot;
         d.push({
@@ -1217,6 +1218,7 @@ const ICON = {
   bolt: '<path d="M13 2L5 14h6l-1 8 8-12h-6l1-8z"/>',
   cake: '<rect x="4" y="12" width="16" height="8" rx="1.5"/><path d="M4 16c3 2 5-2 8 0s5 2 8 0M12 12V9M12 6c-1 .8-1 1.7 0 2.5 1-.8 1-1.7 0-2.5"/>',
   ghost: '<path d="M5 20V11a7 7 0 0 1 14 0v9l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9.5 11h.01M14.5 11h.01"/>',
+  tree: '<path d="M12 7l-4 4.5h2.2L6.5 15.5H9L4.5 20h15L15 15.5h2.5l-3.7-4H16L12 7zM12 20v2.8"/><path d="M12 1.2l.8 1.6 1.8.3-1.3 1.2.3 1.8-1.6-.9-1.6.9.3-1.8-1.3-1.2 1.8-.3z" fill="currentColor" stroke-width="1"/>',       // (a Christmas tree with its star)
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
   note: '<path d="M9 18V6l10-2v12"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="16" r="2"/>',
   upload: '<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
