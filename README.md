@@ -39,7 +39,7 @@ Plain ES modules: nothing to build or bundle for the page.
 ## What it does
 
 - **Picture:** a 320x200 paletted screen on a 2D canvas, WebGL, WebGL 2 or WebGPU; pixel-art scalers, grouped by family (Scale2x (EPX), Scale3x, MMPX and MMPX Advanced, Scale2k/3k/4k, AdvInterp, Scale2xPlus, Scale2xSFX/3xSFX, ScaleFX, xBR (2x, 3x, 4x), Edge 2x/3x, xBRZ, SABR, Super-xBR, DDT, cut, HQ2x/3x/4x and their Smart versions, LQ2x/3x/4x, ScaleHQ, Eagle,
-  the 2xSaI family, 2xPM, 2xSaL, xSoft, OmniScale and SameBoy's other scalers, Reverse AA, RotSprite, cleanEdge (with the settings of its page), Super 2x, Ultra 2x, DES 2x, Bilinear+, Bicubic, Lanczos 3, FSR 1, Depixelizing Pixel Art); scanlines and aperture grille; screen effects on top of the scaler (SameBoy's CRT, Flat CRT, LCD and Monochrome LCD, zfast CRT, a dot mask, Phosphor, TV, Bevel, Retro, Bead, a dot matrix, Neon, Emboss, Kuwahara, grey, the Game Boy and Super Game Boy greens); shapes, widescreen filler,
+  the 2xSaI family, 2xPM, 2xSaL, xSoft, OmniScale and SameBoy's other scalers, Reverse AA, RotSprite, cleanEdge (with the settings of its page), Super 2x, Ultra 2x, DES 2x, Bilinear+, Bicubic, Lanczos 3, FSR 1, FXAA, Depixelizing Pixel Art); scanlines and aperture grille; screen effects on top of the scaler (SameBoy's CRT, Flat CRT, LCD and Monochrome LCD, zfast CRT, a dot mask, Phosphor, TV, Bevel, Retro, Bead, a dot matrix, Neon, Emboss, Kuwahara, FXAA, FSR 1, grey, the Game Boy and Super Game Boy greens); shapes, widescreen filler,
   brightness, frame rate counter; lighter settings on a phone that cannot keep up.
   The Scaler list of the settings is grouped by family (one row for each: it opens the scalers of that family). Where each scaler comes from, how they are related, what each does with the same picture and which ones EmuShell does not have: [`docs/scaler-family.html`](docs/scaler-family.html) (open it in a browser).
 - **Game bar and settings:** capture mouse, widescreen, shape, volume, fullscreen; a settings panel with Game, Video, Sound, Controls, User
@@ -288,7 +288,7 @@ at that size (`picture.size`, divided by Scale), so that nothing is drawn that i
 (`captureStream`) under it, made only while there are bars and the filler is on. Kept as `<id>.aspect` and `<id>.wide`. Raptor's Aspect ratio (it was called Shape) is `video.js`, with its three choices.
 
 **Screen effects, Scale, Scaler and Brightness** (`canvas-video.js` has the controls and their texts, `display.js` draws the effects and the scaler, `picture-size.js` the sizes). Every game with its own
-canvas gets Effects (Off and the 19 effects of `effect-shaders.js`, in four groups) and Brightness (50 to 200 percent, 100 by default, a CSS filter on the canvas that shows, none at 100).
+canvas gets Effects (Off and the 21 effects of `effect-shaders.js`, in four groups) and Brightness (50 to 200 percent, 100 by default, a CSS filter on the canvas that shows, none at 100).
 With an effect chosen, `display.js` (imported then, with `effect-shaders.js`: a game whose player never chooses one downloads neither) puts a WebGL2 canvas over the game's, below the bar,
 and in each animation frame copies the game's canvas into a texture and draws the effect. The game's context needs no change, but the game must draw from a `requestAnimationFrame`
 loop (an Emscripten main loop does): a WebGL canvas that keeps no picture may not have it once the browser has shown it (Chrome leaves the previous one; another browser may clear it),

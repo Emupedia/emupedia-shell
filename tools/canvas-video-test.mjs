@@ -1,4 +1,4 @@
-// Checks web/canvas-video.js (the Scale, Screen effect and Brightness controls of a game that draws its own canvas: the table of the 19 effects with their texts, the
+// Checks web/canvas-video.js (the Scale, Screen effect and Brightness controls of a game that draws its own canvas: the table of the 21 effects with their texts, the
 // HTML of the settings model, what a saved choice means) with plain data, no browser.   node tools/canvas-video-test.mjs
 import assert from 'node:assert/strict';
 import { EFFECT_NAMES } from '../web/effect-shaders.js';
@@ -8,8 +8,8 @@ const CELLS_SENTENCE = 'At 1x a cell of the picture is one screen pixel and this
 const count = (text, part) => text.split(part).length - 1;
 
 const tests = {
-  'the table has the 19 effects of effect-shaders.js, each with a label, a group and a help': () => {
-    assert.equal(EFFECT_CHOICES.length, 19);
+  'the table has the 21 effects of effect-shaders.js, each with a label, a group and a help': () => {
+    assert.equal(EFFECT_CHOICES.length, 21);
     assert.deepEqual(EFFECT_CHOICES.map((c) => c.value).sort(), [...EFFECT_NAMES].sort());
     for (const c of EFFECT_CHOICES) for (const key of ['label', 'group', 'help']) assert.ok(typeof c[key] === 'string' && c[key].trim().length >= 2, `${c.value}.${key}`);
     assert.deepEqual([...new Set(EFFECT_CHOICES.map((c) => c.group))], ['CRT', 'LCD and handhelds', 'Colour', 'Image']);
@@ -26,7 +26,7 @@ const tests = {
     for (const c of EFFECT_CHOICES) assert.ok(!/scaler|renderer|GPU/i.test(`${c.label} ${c.help}`), c.value);
     assert.ok(!/scaler|renderer|GPU/i.test(canvasVideoModel({ picture: true })));
   },
-  'a saved effect is itself when it is off or one of the 19, else off': () => {
+  'a saved effect is itself when it is off or one of the 21, else off': () => {
     assert.equal(effectOf('crt'), 'crt');
     assert.equal(effectOf('off'), 'off');
     for (const bad of ['bogus', null, undefined, '', 'CRT', 3]) assert.equal(effectOf(bad), 'off', String(bad));
@@ -37,11 +37,11 @@ const tests = {
     assert.equal(brightnessOf(200), 200);
     for (const bad of ['abc', '', 49, 201, null, undefined, NaN, '1e9']) assert.equal(brightnessOf(bad), 100, String(bad));
   },
-  'the model has the three controls once each, the effect list with Off and the 19 in four groups, and a brightness that starts at 100': () => {
+  'the model has the three controls once each, the effect list with Off and the 21 in four groups, and a brightness that starts at 100': () => {
     const html = canvasVideoModel({ picture: true });
     for (const id of ['picturesize', 'effect', 'brightness']) assert.equal(count(html, `id="${id}"`), 1, id);
     const effect = html.slice(html.indexOf('id="effect"'), html.indexOf('</select>', html.indexOf('id="effect"')));
-    assert.equal(count(effect, '<option value="'), 20);
+    assert.equal(count(effect, '<option value="'), 22);
     assert.ok(effect.includes('<option value="off"'));
     for (const group of ['CRT', 'LCD and handhelds', 'Colour', 'Image']) assert.ok(effect.includes(`<optgroup label="${group}"`), group);
     assert.match(html, /id="brightness" type="range" min="50" max="200" step="5" value="100" data-default="100"/);
@@ -98,8 +98,8 @@ function closure(entry) {
   }
   return [...seen].sort();
 }
-tests['choosing a first effect downloads display.js, effect-shaders.js and picture-size.js, and no scaler code (the WGSL of the effects is another file, for the WebGPU renderer)'] = () => {
-  assert.deepEqual(closure('display.js'), ['display.js', 'effect-shaders.js', 'picture-size.js']);
+tests['choosing a first effect downloads display.js, effect-shaders.js (with fsr-body.js and fxaa-body.js) and picture-size.js, and no scaler code (the WGSL of the effects is another file, for the WebGPU renderer)'] = () => {
+  assert.deepEqual(closure('display.js'), ['display.js', 'effect-shaders.js', 'fsr-body.js', 'fxaa-body.js', 'picture-size.js']);
   assert.ok(!closure('effect-shaders.js').some((f) => /scaler|lq-table|hqx-table/.test(f)));
 };
 

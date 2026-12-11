@@ -2007,7 +2007,7 @@ checks['the Effects row of a canvas game opens Off and the four groups of effect
     const image = labels();
     return { value, choices, crt, image, text };
   })()`);
-  const want = { value: 'Off', choices: ['Off', 'CRT', 'LCD and handhelds', 'Colour', 'Image'], crt: ['CRT', 'Flat CRT', 'zfast CRT', 'Dot mask', 'Phosphor', 'TV', 'TV (interlaced)'], image: ['Neon', 'Emboss', 'Kuwahara'] };
+  const want = { value: 'Off', choices: ['Off', 'CRT', 'LCD and handhelds', 'Colour', 'Image'], crt: ['CRT', 'Flat CRT', 'zfast CRT', 'Dot mask', 'Phosphor', 'TV', 'TV (interlaced)'], image: ['Neon', 'Emboss', 'Kuwahara', 'FXAA', 'FSR 1'] };
   if (JSON.stringify({ value: got.value, choices: got.choices, crt: got.crt, image: got.image }) !== JSON.stringify(want) || /scaler|renderer|GPU/i.test(got.text)) throw new Error(`got ${JSON.stringify({ ...got, text: got.text.slice(0, 80) })}`);
 };
 // ---- the video controls act on the game (canvas-video.js, bindCanvasVideo) ----
@@ -2602,7 +2602,7 @@ checks['the display draws after the game in every frame, also when the effect wa
   const wrong = got.filter((labels) => labels.indexOf('draw') > labels.indexOf('tick'));
   if (got.length < 10 || wrong.length) throw new Error(`${got.length} frames had both loops; in ${wrong.length} of them the display ran before the game: ${JSON.stringify(got.slice(0, 3))}`);
 };
-checks['every one of the 19 effects compiles in WebGL 2 and draws a frame'] = async () => {
+checks['every one of the 21 effects compiles in WebGL 2 and draws a frame'] = async () => {
   await fresh();
   await chrome.evaluate(SYNTH(640, 480));
   const names = await chrome.evaluate(`import('/web/effect-shaders.js').then((m) => m.EFFECT_NAMES)`);
@@ -2615,7 +2615,7 @@ checks['every one of the 19 effects compiles in WebGL 2 and draws a frame'] = as
     if (problems.length) bad.push(`${name}: ${problems.join('; ')}`);
   }
   const errors = await chrome.evaluate(`window.__errors`);
-  if (names.length !== 19 || bad.length || errors.length) throw new Error(`${names.length} effects, trouble: ${JSON.stringify(bad)}, errors ${JSON.stringify(errors)}`);
+  if (names.length !== 21 || bad.length || errors.length) throw new Error(`${names.length} effects, trouble: ${JSON.stringify(bad)}, errors ${JSON.stringify(errors)}`);
 };
 // The browser says that the ratio changed (the window moved to another screen) through matchMedia(resolution) `change` events, which a Chrome driven over the protocol does
 // not fire when the ratio is emulated: the listeners that the page asks for are caught, and the event is sent to them by hand after the ratio has been changed.
