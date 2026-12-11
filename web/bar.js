@@ -1205,6 +1205,7 @@ const ICON = {
   gamepad: '<rect x="2.5" y="7" width="19" height="10" rx="5"/><path d="M7 10v4M5 12h4M16 11h.01M18 13h.01"/>',
   // the plane of the first game that had an icon of its own: not the Game row's (that is the invader), but an icon that Raptor names for its About row (menu.icons)
   jet: '<path d="M12 2.5l1.8 6.5 7.2 4.5v2L13.8 13l-.5 4.5 2.2 1.7V21L12 20l-3.5 1v-1.8l2.2-1.7-.5-4.5L3 15.5v-2L10.2 9 12 2.5z"/>',
+  talon: '<path d="M12 2l3.1 7.3 4.4 7.2v1.3l-1.5 1.6L13.9 22h-3.8L6 19.4l-1.5-1.6v-1.3l4.4-7.2L12 2z"/>',       // (Tyrian's own, for its About row and so for Game: the outline of the USP Talon, traced from the upgrade screen's picture of it)
   invader: '<path fill="currentColor" stroke="none" d="M5.35 4.4h1.9v1.9h-1.9zM16.75 4.4h1.9v1.9h-1.9zM7.25 6.3h1.9v1.9h-1.9zM14.85 6.3h1.9v1.9h-1.9zM5.35 8.2h13.3v1.9h-13.3zM3.45 10.1h3.8v1.9h-3.8zM9.15 10.1h5.7v1.9h-5.7zM16.75 10.1h3.8v1.9h-3.8zM1.55 12h20.9v1.9h-20.9zM1.55 13.9h1.9v1.9h-1.9zM5.35 13.9h13.3v1.9h-13.3zM20.55 13.9h1.9v1.9h-1.9zM1.55 15.8h1.9v1.9h-1.9zM5.35 15.8h1.9v1.9h-1.9zM16.75 15.8h1.9v1.9h-1.9zM20.55 15.8h1.9v1.9h-1.9zM7.25 17.7h3.8v1.9h-3.8zM12.95 17.7h3.8v1.9h-3.8z"/>',       // (the Game section: the pixel invader, the usual picture of a video game: any game's, as the shell is for every game)
   sliders: '<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>',
