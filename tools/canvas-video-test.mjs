@@ -143,6 +143,13 @@ tests['a game with its own Brightness and Gamma gets sliders from 0 to 100 at th
   // (a game without them keeps the filter, and no gamma)
   assert.equal(count(canvasVideoModel({ picture: true }), 'id="gamma"'), 0);
 };
+tests['a game with a Brightness of its own and no Gamma gets the one slider (Quake II has one, as its Video options do)'] = () => {
+  const html = canvasVideoModel({ picture: true, light: { brightness: { dflt: 47 } } });
+  assert.equal(count(html, 'id="brightness"'), 1);
+  assert.match(html, /id="brightness" type="range" min="0" max="100" step="1" value="47" data-default="47" aria-label="Brightness"/);
+  assert.equal(count(html, 'id="gamma"'), 0);
+  assert.ok(!html.includes('min="50" max="200"'));
+};
 
 let failed = 0;
 for (const [name, run] of Object.entries(tests)) {
