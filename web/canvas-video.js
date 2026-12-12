@@ -110,7 +110,8 @@ const GAMMA_TITLE = 'The gamma of the game\'s picture, as in the Video options o
  *   renderer    the name of what draws, as a select that cannot be changed
  *   frameRate   { choices: [{ value, label, help, display? }], dflt }: the Frame rate select (the slowest choice first and the display rate last, as Raptor's list has them; display: the choice
  *               that follows the screen: its name says the rate of the screen once the game runs, "Display rate (144 fps)", read from the animation frames, display-rate.js)
- *   light       { brightness: { dflt }, gamma: { dflt } }: sliders from 0 to 100 that the game itself acts on (its own Brightness and Gamma), instead of the filter of 50 to 200
+ *   light       { brightness: { dflt }, gamma?: { dflt } }: sliders from 0 to 100 that the game itself acts on (its own Brightness and Gamma), instead of the filter of 50 to 200; a game that has
+ *               only a brightness leaves gamma out, and has the one slider
  */
 export function canvasVideoModel({ picture = false, aspect = false, renderer = '', frameRate = null, light = null } = {}) {
   const size = picture ? `<label class="pick" title="${escape(SIZE_TITLE)}">
@@ -156,8 +157,8 @@ ${EFFECT_CHOICES.filter((c) => c.group === group.label).map((c) => `      <optio
     </optgroup>`).join('\n');
   const brightness = light
     ? `<input id="brightness" type="range" min="0" max="100" step="1" value="${Number(light.brightness.dflt)}" data-default="${Number(light.brightness.dflt)}" aria-label="Brightness" title="${escape(BRIGHTNESS_ENGINE_TITLE)}">
-<input id="gamma" type="range" min="0" max="100" step="1" value="${Number(light.gamma.dflt)}" data-default="${Number(light.gamma.dflt)}" aria-label="Gamma" title="${escape(GAMMA_TITLE)}">
-`
+${light.gamma ? `<input id="gamma" type="range" min="0" max="100" step="1" value="${Number(light.gamma.dflt)}" data-default="${Number(light.gamma.dflt)}" aria-label="Gamma" title="${escape(GAMMA_TITLE)}">
+` : ''}`
     : `<input id="brightness" type="range" min="50" max="200" step="5" value="100" data-default="100" aria-label="Brightness" title="${escape(BRIGHTNESS_TITLE)}">
 `;
   return `${drawn}${rate}${shape}${size}<label class="pick" title="${escape(picture ? EFFECT_TITLE : EFFECT_TITLE_WINDOW)}">
@@ -265,7 +266,7 @@ export function bindCanvasVideo(core, { picture = null, aspect = false, load = (
     el.frame.classList.toggle('bright', percent !== 100);                  // (at 100 no filter at all: nothing for the browser to do)
     el.frame.style.setProperty('--bright', String(percent / 100));
   };
-  const sliders = light ? [[el.brightness, light.brightness], [el.gamma, light.gamma]].filter(([input]) => input) : [];
+  const sliders = light ? [[el.brightness, light.brightness], [el.gamma, light.gamma]].filter(([input, v]) => input && v) : [];
   const showLight = () => {
     for (const [input, v] of sliders) {
       const now = v.get?.();
