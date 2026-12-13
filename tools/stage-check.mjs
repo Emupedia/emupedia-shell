@@ -951,7 +951,7 @@ checks['a canvas game with an Aspect ratio, a Renderer, a Frame rate and its own
   })()`);
   const labels = got.map((r) => r.label);
   const renderer = got.find((r) => r.label === 'Renderer'), rate = got.find((r) => r.label === 'Frame rate'), shape = got.find((r) => r.label === 'Aspect ratio');
-  if (JSON.stringify(labels) !== JSON.stringify(['Renderer', 'Frame rate', 'Aspect ratio', 'Scale', 'Scaler', 'Effects', 'Brightness', 'Gamma'])
+  if (JSON.stringify(labels) !== JSON.stringify(['Renderer', 'Frame rate', 'Aspect ratio', 'Scale', 'Scaler', 'Effects', 'Brightness', 'Gamma', 'Performance mode'])
     || renderer.value !== 'WebGL 2' || !renderer.disabled || rate.value !== 'Display rate' || shape.value !== 'Stretch to fill' || got.some((r) => !r.icon)) {       // (every row has its icon, as in Raptor's list)
     throw new Error(`got ${JSON.stringify(got)}`);
   }
@@ -1465,7 +1465,7 @@ checks['the rows of a full canvas game are the rows of the mapping table: those 
     top: ['Game', 'Video', 'Sound', 'Controls', 'User Interface', 'How to play', 'About'],
     sections: {
       Game: ['Export data', 'Import data…', 'Forget data'],
-      Video: ['Scale', 'Scaler', 'Effects', 'Brightness'],
+      Video: ['Scale', 'Scaler', 'Effects', 'Brightness', 'Performance mode'],
       Sound: ['Master', 'Sound effects', 'Music'],
       Controls: ['Mouse controls', 'Keyboard controls'],
       'User Interface': ['FPS counter', 'UI Scale', 'Vertical volume slider', 'Bar position', 'Minimal game bar', 'Minimal bar corner', 'Keep game bar visible', 'Ask before closing the page'],
@@ -1973,14 +1973,14 @@ const VIDEO_ROWS = `(async () => {
   return rows().filter((r) => !r.cls.includes('back') && !r.cls.includes('sep')).map((r) => r.label);
 })()`;
 
-checks['the Video section of a canvas shell has Scale, Scaler, Effects and Brightness, and no Scale or Scaler without a picture option'] = async () => {
+checks['the Video section of a canvas shell has Scale, Scaler, Effects, Brightness and Performance mode, and no Scale or Scaler without a picture option'] = async () => {
   await fresh();
   await chrome.evaluate(MAKE_VIDEO_SHELL(true));
   const withPicture = await chrome.evaluate(VIDEO_ROWS);
   await fresh();
   await chrome.evaluate(MAKE_VIDEO_SHELL(false));
   const without = await chrome.evaluate(VIDEO_ROWS);
-  if (JSON.stringify(withPicture) !== JSON.stringify(['Scale', 'Scaler', 'Effects', 'Brightness']) || JSON.stringify(without) !== JSON.stringify(['Effects', 'Brightness'])) {
+  if (JSON.stringify(withPicture) !== JSON.stringify(['Scale', 'Scaler', 'Effects', 'Brightness', 'Performance mode']) || JSON.stringify(without) !== JSON.stringify(['Effects', 'Brightness', 'Performance mode'])) {
     throw new Error(`with: ${JSON.stringify(withPicture)}, without: ${JSON.stringify(without)}`);
   }
 };
@@ -2299,6 +2299,74 @@ checks['a canvas shell with a picture that is not a function is refused'] = asyn
     try { createCanvasShell({ id: 't', canvas: document.getElementById('g'), stage: { label: 'Game' }, picture: {} }); return 'no error'; } catch (e) { return e.message; }
   })()`);
   if (message !== 'options.picture.size must be a function') throw new Error(message);
+};
+
+// ---- Performance mode (canvas-video.js): a row of Video that turns off the copies of the game's picture (the screen effect, the Scaler, the Widescreen filler); tools/low-power-test.mjs has the logic with fakes
+// the rows of the open Video list, with whether each is greyed, and the state of the page that the mode changes
+const PERFORMANCE_STATE = `(() => {
+  const frame = document.getElementById('frame');
+  return {
+    effectShown: frame.classList.contains('effect'), wide: frame.classList.contains('wide'), fillers: frame.querySelectorAll('video.filler').length,
+    pressed: document.getElementById('b-performance')?.getAttribute('aria-pressed') ?? null, effectDisabled: document.getElementById('effect')?.disabled ?? null,
+    wideDisabled: document.getElementById('b-wide')?.disabled ?? null, effectValue: document.getElementById('effect')?.value ?? null, saved: localStorage.getItem('t.performance'),
+  };
+})()`;
+const VIDEO_ROW_STATES = `(async () => {
+  document.querySelector('#b-settings').click();
+  await new Promise((r) => setTimeout(r, 500));
+  const open = (label) => [...document.querySelectorAll('#bar-panel .prow')].find((e) => e.querySelector('.rl').textContent.trim() === label);
+  open('Video').click();
+  await new Promise((r) => setTimeout(r, 400));
+  return [...document.querySelectorAll('#bar-panel .prow, #bar-panel .prange')].map((e) => ({ label: (e.querySelector('.rl') || e).textContent.replace(/\\s+/g, ' ').trim(), disabled: e.getAttribute('aria-disabled') === 'true', checked: e.getAttribute('aria-checked'), value: e.querySelector('.rv')?.textContent.trim() || '' }));
+})()`;
+const CLICK_ROW = (label) => `(async () => {
+  [...document.querySelectorAll('#bar-panel .prow')].find((e) => e.querySelector('.rl')?.textContent.trim() === ${JSON.stringify(label)}).click();
+  await new Promise((r) => setTimeout(r, 500));
+})()`;
+checks['Performance mode is a switch at the end of Video, off at the start; on, the effect and the Widescreen filler go and their rows are greyed; off, they come back'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_ASPECT_SHELL({ 't.effect': 'crt', 't.wide': '1', 't.aspect': '16:10' }));
+  await sleep(700);
+  const start = await chrome.evaluate(PERFORMANCE_STATE);
+  const rows = await chrome.evaluate(VIDEO_ROW_STATES);
+  const labels = rows.map((r) => r.label);
+  if (labels.at(-1) !== 'Performance mode' || rows.at(-1).checked !== 'false' || rows.at(-1).disabled) throw new Error(`the last row is not an Off Performance mode: ${JSON.stringify(rows.slice(-3))}`);
+  if (!start.effectShown || !start.wide || start.fillers !== 1 || start.pressed !== 'false') throw new Error(`at the start: ${JSON.stringify(start)}`);
+  await chrome.evaluate(CLICK_ROW('Performance mode'));
+  const on = await chrome.evaluate(PERFORMANCE_STATE);
+  const onRows = await chrome.evaluate(`[...document.querySelectorAll('#bar-panel .prow, #bar-panel .prange')].map((e) => ({ label: (e.querySelector('.rl') || e).textContent.replace(/\\s+/g, ' ').trim(), disabled: e.getAttribute('aria-disabled') === 'true', checked: e.getAttribute('aria-checked') }))`);
+  const effectRow = onRows.find((r) => r.label === 'Effects'), mode = onRows.at(-1);
+  if (on.effectShown || on.wide || on.fillers !== 0 || on.pressed !== 'true' || !on.effectDisabled || !on.wideDisabled || on.effectValue !== 'crt' || on.saved !== '1') throw new Error(`on: ${JSON.stringify(on)}`);
+  if (!effectRow?.disabled || mode.label !== 'Performance mode' || mode.checked !== 'true' || mode.disabled) throw new Error(`rows while on: ${JSON.stringify(onRows.slice(-6))}`);
+  const reason = await chrome.evaluate(`document.getElementById('effect').closest('label').title`);
+  if (!reason.startsWith('Off while Performance mode is on')) throw new Error(`the Effects help does not say why: ${reason.slice(0, 120)}`);
+  await chrome.evaluate(CLICK_ROW('Performance mode'));
+  await sleep(500);
+  const off = await chrome.evaluate(PERFORMANCE_STATE);
+  const title = await chrome.evaluate(`document.getElementById('effect').closest('label').title`);
+  if (!off.effectShown || !off.wide || off.fillers !== 1 || off.pressed !== 'false' || off.effectDisabled || off.wideDisabled || off.effectValue !== 'crt' || title.startsWith('Off while')) throw new Error(`off again: ${JSON.stringify(off)} ${title.slice(0, 80)}`);
+};
+checks['Performance mode is kept: a page with it saved starts with the effect and the filler off, and the choices are still in the lists'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_ASPECT_SHELL({ 't.effect': 'crt', 't.wide': '1', 't.aspect': '16:10', 't.performance': '1' }));
+  await sleep(700);
+  const state = await chrome.evaluate(PERFORMANCE_STATE);
+  if (state.effectShown || state.wide || state.fillers !== 0 || state.pressed !== 'true' || !state.effectDisabled || state.effectValue !== 'crt') throw new Error(JSON.stringify(state));
+  const displays = await chrome.evaluate(`document.querySelectorAll('#frame canvas.display').length`);
+  if (displays !== 0) throw new Error(`a display canvas was made while the mode is on: ${displays}`);
+};
+checks['a game with no screen effects has no Performance mode row'] = async () => {
+  await fresh();
+  await chrome.evaluate(`(async () => {
+    localStorage.clear();
+    const { createCanvasShell } = await import('/web/canvas-shell.js');
+    window.__shell = createCanvasShell({ id: 't', canvas: document.getElementById('g'), stage: { label: 'Game' }, sdl: false, effects: false });
+    window.__shell.show();
+    window.__shell.start();
+  })()`);
+  const rows = await chrome.evaluate(VIDEO_ROW_STATES);
+  const has = await chrome.evaluate(`!!document.getElementById('b-performance')`);
+  if (has || rows.some((r) => r.label === 'Performance mode') || !rows.some((r) => r.label === 'Brightness')) throw new Error(`${has}: ${JSON.stringify(rows.map((r) => r.label))}`);
 };
 
 // ---- the display canvas (display.js): a game that draws its own WebGL2 canvas as the engine does (no alpha, the picture not kept after it is shown): the left half red and the
