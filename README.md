@@ -19,9 +19,12 @@ adds it as a git submodule, gives it its own menu rows, texts and data, and keep
   through `createCanvasShell` ([below](#games-with-their-own-canvas)).
 - [emupedia-game-tyrian](https://github.com/Emupedia/emupedia-game-tyrian): Tyrian 2.1 (freeware), on OpenTyrian compiled to WebAssembly, with a 320x200 picture, through `createShell`. Its keys are the game's
   own, given to the bar as a provider (`bar.keys`), where Raptor's are an INI file.
+- [emupedia-game-quake2](https://github.com/Emupedia/emupedia-game-quake2): Quake II, on Yamagi Quake II built to WebAssembly as Qwasm2 (by Gregory Maynard-Hoare), a game that draws its own canvas,
+  through `createCanvasShell` ([below](#games-with-their-own-canvas)). Its keys are the engine's own bindings, given as a keys provider (`keys`).
 
-**Try it live**, with nothing to install: [Raptor](https://emupedia.net/emupedia-game-raptor/) (its shareware episode), [Tyrian](https://emupedia.net/emupedia-game-tyrian/) (the freeware Tyrian 2.1) and
-[Half-Life 1](https://emupedia.net/emupedia-game-half-life1/) (its menu has Hazard Course, the Uplink and Day One demos and Half-Life: Retail; Deathmatch is not there yet).
+**Try it live**, with nothing to install: [Raptor](https://emupedia.net/emupedia-game-raptor/) (its shareware episode), [Tyrian](https://emupedia.net/emupedia-game-tyrian/) (the freeware Tyrian 2.1),
+[Half-Life 1](https://emupedia.net/emupedia-game-half-life1/) (its menu has Hazard Course, the Uplink and Day One demos and Half-Life: Retail; Deathmatch is not there yet) and
+[Quake II](https://emupedia.net/emupedia-game-quake2/) (the game and its two mission packs, The Reckoning and Ground Zero; the game files are downloaded once and kept in the browser; multiplayer is not there yet).
 
 ![EmuShell's settings panel, open at Video, over a running mission](screenshots/settings.png)
 
@@ -32,7 +35,7 @@ along the bottom.*
 
 *On a phone: a virtual joystick wherever the thumb lands, Fire and the game's other buttons at the right, Esc and Pause at the left.*
 
-The pictures show Raptor: Call of the Shadows (shareware), a game by Cygnus Studios published by Apogee; its art is theirs and is not part of EmuShell. Likewise Half-Life is Valve's and its engine here is Xash3D FWGS (after Unkle Mike's Xash3D): neither is part of EmuShell. Tyrian was made by Eclipse Software and published by Epic MegaGames, and is freeware since 2004; OpenTyrian is its open-source port: neither is part of EmuShell either.
+The pictures show Raptor: Call of the Shadows (shareware), a game by Cygnus Studios published by Apogee; its art is theirs and is not part of EmuShell. Likewise Half-Life is Valve's and its engine here is Xash3D FWGS (after Unkle Mike's Xash3D): neither is part of EmuShell. Tyrian was made by Eclipse Software and published by Epic MegaGames, and is freeware since 2004; OpenTyrian is its open-source port: neither is part of EmuShell either. Quake II is id Software's (published by Activision); its engine here is Yamagi Quake II, which Qwasm2 ported to WebAssembly: neither is part of EmuShell.
 
 Plain ES modules: nothing to build or bundle for the page.
 
@@ -49,7 +52,7 @@ Plain ES modules: nothing to build or bundle for the page.
   runs, closing or reloading the page by accident (Ctrl+W, F5, the cross of the tab) makes the browser ask first; in fullscreen, where Chrome and Edge hand a page
   every shortcut but F11, Ctrl+W does not close it at all. *Ask before closing the page* in the settings turns this off. (A page cannot stop Ctrl+W in an ordinary
   tab: the browser keeps it for itself.)
-- **A game with its own canvas (Half-Life 1):** the same game bar and settings around a game that draws itself and reads its own keyboard and mouse: the game's own
+- **A game with its own canvas (Half-Life 1, Quake II):** the same game bar and settings around a game that draws itself and reads its own keyboard and mouse: the game's own
   volumes, Redefine keyboard keys, Brightness, the screen effects and the GPU scalers for a smaller picture, export and import of saved data, without the 320x200 picture, input and touch code. See
   [Games with their own canvas](#games-with-their-own-canvas).
 
@@ -61,7 +64,7 @@ help text, and a game shows only the rows it can honour. What a game gives the s
 
 | | `createShell` (`shell.js`) | `createCanvasShell` (`canvas-shell.js`) |
 |---|---|---|
-| For | A game with a 320x200 8-bit picture and DOS input: Raptor, Tyrian | A game that draws its own canvas and reads its own keyboard and mouse: Half-Life 1 (Xash3D, Emscripten, SDL2) |
+| For | A game with a 320x200 8-bit picture and DOS input: Raptor, Tyrian | A game that draws its own canvas and reads its own keyboard and mouse: Half-Life 1 (Xash3D), Quake II (Yamagi Quake II); both Emscripten and SDL2 |
 | What the game gives the shell | Its WebAssembly module: the picture (`_wasm_get_fb`, `_wasm_get_pal`) and where to send keys and the pointer (`_wasm_key_event`, `_wasm_pointer_event`) | Its canvas, which is moved into the stage, and as options what it can do: sizes, volumes, key bindings |
 | Who draws the picture | The shell (`video.js`): the scalers, the renderers, scanlines, effects, shapes, the sub-pixel scroll | The game. The shell asks it for a size (Scale), puts an effect over its canvas (`display.js`), gives it a shape (`aspect.js`) and a brightness |
 | Who reads the input | The shell: `input.js` (set 1 scancodes, the pointer lock, Steer with) and `touch.js` | The game. The shell keeps the bar's own keys from it (`native.js`), keeps the Capture mouse of the bar if it is asked to (`capture.js`) and asks the browser for the keys in fullscreen |
@@ -213,7 +216,7 @@ Without it the Depixelizing choices run on the page's own thread.
 
 ## Games with their own canvas
 
-`createShell` is for a game with a 320x200 8-bit picture. A game that draws its own canvas and reads its own keyboard and mouse (an Emscripten and SDL2 game: Half-Life 1, in [emupedia-game-half-life1](https://github.com/Emupedia/emupedia-game-half-life1))
+`createShell` is for a game with a 320x200 8-bit picture. A game that draws its own canvas and reads its own keyboard and mouse (an Emscripten and SDL2 game: Half-Life 1, in [emupedia-game-half-life1](https://github.com/Emupedia/emupedia-game-half-life1), and Quake II, in [emupedia-game-quake2](https://github.com/Emupedia/emupedia-game-quake2))
 uses `createCanvasShell` from `canvas-shell.js` instead. It builds the same stage, game bar, settings panel and page around the game's canvas, and imports none of the picture,
 scaler, renderer, DOS input or touch code, so the page downloads none of it.
 
