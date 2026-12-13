@@ -87,18 +87,18 @@ const tests = {
 };
 
 // the frame counter: a fake animation frame that the test runs by hand
-function counterFixture(kept = {}) {
+function counterFixture(kept = {}, options = {}, canvasExtras = {}) {
   const frames = [];
   globalThis.requestAnimationFrame = (fn) => { frames.push(fn); return frames.length; };
   globalThis.cancelAnimationFrame = (id) => { frames[id - 1] = null; };
   const changes = listening(), saved = {};
   const el = {
-    frame: { dataset: {} }, canvas: { focused: 0, focus() { this.focused++; } },
+    frame: { dataset: {} }, canvas: { focused: 0, focus() { this.focused++; }, ...canvasExtras },
     fpsShow: Object.assign(changes, { value: '' }), stats: { textContent: '' }, fps: { textContent: '' },
   };
   const prefs = { get: (name, dflt) => kept[name] ?? dflt, set: (name, value) => { saved[name] = value; } };
   const core = { el, prefs };
-  const video = createNativeVideo(core);
+  const video = createNativeVideo(core, options);
   // runs the frames queued so far at the time t; the callbacks queue the next ones
   const run = (t) => { const now = frames.splice(0); for (const fn of now) fn?.(t); };
   return { core, video, run, saved, el, changes };
@@ -117,6 +117,25 @@ Object.assign(tests, {
     video.start();
     for (let k = 0; k <= 30; k++) run(k * 1000 / 30);          // 30 a second
     assert.equal(el.stats.textContent, '30 fps');
+  },
+  'with a frames source the counter says the frames that the game counted, not the ticks of the page': () => {
+    let drawn = 0;
+    const { video, run, el } = counterFixture({}, { frames: () => drawn });
+    video.start();
+    for (let t = 0; t <= 2100; t += 1000 / 144) { drawn = Math.floor(t * 60 / 1000); run(t); }       // the page ticks 144 times a second, the game draws 60
+    assert.equal(el.stats.textContent, '60 fps');
+    assert.equal(el.fps.textContent, '60 fps');
+  },
+  'a game whose frame count stands still shows 0 fps': () => {
+    const { video, run, el } = counterFixture({}, { frames: () => 7 });
+    video.start();
+    for (let t = 0; t <= 2100; t += 1000 / 60) run(t);
+    assert.equal(el.stats.textContent, '0 fps');
+  },
+  'with a frames source the canvas\'s getContext is left alone, and without one it is watched': () => {
+    const getContext = () => null;
+    assert.equal(counterFixture({}, { frames: () => 0 }, { getContext }).el.canvas.getContext, getContext);
+    assert.notEqual(counterFixture({}, {}, { getContext }).el.canvas.getContext, getContext);
   },
   'stopping ends it': () => {
     const { video, run, el } = counterFixture();

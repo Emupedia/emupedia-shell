@@ -112,8 +112,9 @@ const GAMMA_TITLE = 'The gamma of the game\'s picture, as in the Video options o
  *               that follows the screen: its name says the rate of the screen once the game runs, "Display rate (144 fps)", read from the animation frames, display-rate.js)
  *   light       { brightness: { dflt }, gamma?: { dflt } }: sliders from 0 to 100 that the game itself acts on (its own Brightness and Gamma), instead of the filter of 50 to 200; a game that has
  *               only a brightness leaves gamma out, and has the one slider
+ *   effects     false for a game whose canvas this page cannot copy (it was handed to a thread of its own): no Effects select, so nothing for the display to draw over the game
  */
-export function canvasVideoModel({ picture = false, aspect = false, renderer = '', frameRate = null, light = null } = {}) {
+export function canvasVideoModel({ picture = false, aspect = false, renderer = '', frameRate = null, light = null, effects = true } = {}) {
   const size = picture ? `<label class="pick" title="${escape(SIZE_TITLE)}">
   <span>Scale</span>
   <select id="picturesize" aria-label="Scale">
@@ -161,14 +162,15 @@ ${light.gamma ? `<input id="gamma" type="range" min="0" max="100" step="1" value
 ` : ''}`
     : `<input id="brightness" type="range" min="50" max="200" step="5" value="100" data-default="100" aria-label="Brightness" title="${escape(BRIGHTNESS_TITLE)}">
 `;
-  return `${drawn}${rate}${shape}${size}<label class="pick" title="${escape(picture ? EFFECT_TITLE : EFFECT_TITLE_WINDOW)}">
+  const effect = effects ? `<label class="pick" title="${escape(picture ? EFFECT_TITLE : EFFECT_TITLE_WINDOW)}">
   <span>Effects</span>
   <select id="effect" aria-label="Screen effect">
     <option value="off" data-help="No effect.">Off</option>
 ${groups}
   </select>
 </label>
-${brightness}`;
+` : '';
+  return `${drawn}${rate}${shape}${size}${effect}${brightness}`;
 }
 
 /** What a saved or given brightness means: a number from 50 to 200, or 100 (the picture as the game draws it) for anything else. */
@@ -188,6 +190,7 @@ export function brightnessOf(value) {
  * watch: when the game can move them itself (a screen of its own with the same two sliders), the ms between two reads of get() while the game runs, from apply() to stop(): the sliders follow it.
  * aspect: the game has an Aspect ratio (the model has it, and the stage has the bar's buttons for it and for Widescreen filler): the canvas is kept at the shape chosen in the middle of the
  * frame (style.css, .boxed), the game is asked to draw at that size, and Widescreen filler fills the bars with a blurred copy of the game's picture (a video of its canvas).
+ * effects: false for a game with no screen effects (see canvasVideoModel): what was saved as its effect is ignored, so the display is not made over the game.
  * load(): the module of the display (display.js), asked for the first time an effect other than Off is chosen.  debounce: the quiet, in ms, after a change of the frame's box before the
  * game is asked for a size again.
  * Returns { apply(), refresh(), display, stop(), start() }.  The page calls apply() once the game is up: it is then asked for the size of the choice (not before: there is nothing to ask)
@@ -195,12 +198,12 @@ export function brightnessOf(value) {
  * that the game is asked again whenever the choice or the frame's box changes: the game takes the size of the window again on its own when the window changes (the engine does), so the
  * shell says it once more.  refresh() sets Brightness and Gamma from the game again (another game, or another saved setting, started).
  */
-export function bindCanvasVideo(core, { picture = null, aspect = false, load = () => import('./display.js'), debounce = 100 } = {}) {
+export function bindCanvasVideo(core, { picture = null, aspect = false, effects = true, load = () => import('./display.js'), debounce = 100 } = {}) {
   const { el, prefs } = core;
   const light = picture?.light ?? null, rate = picture?.frameRate ?? null;
 
   // ---- Screen effect and Scaler: what the display draws over the game's canvas
-  let display = null, effect = effectOf(prefs.get('effect', 'off')), wanted = 0, stopped = false;
+  let display = null, effect = effects ? effectOf(prefs.get('effect', 'off')) : 'off', wanted = 0, stopped = false;
   let scaler = picture && el.scaling ? scalerOf(prefs.get('scaling', 'pixel')) : 'pixel';
   // a screen effect, or else FSR 1 (which sharpens at 1x too) or another scaler for a picture smaller than the window, or else nothing (the game's canvas as the browser shows it)
   const smaller = () => !!(picture && el.picturesize && divisorOf(el.picturesize.value) > 1);

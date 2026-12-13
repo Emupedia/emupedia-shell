@@ -2,7 +2,7 @@
 // HTML of the settings model, what a saved choice means) with plain data, no browser.   node tools/canvas-video-test.mjs
 import assert from 'node:assert/strict';
 import { EFFECT_NAMES } from '../web/effect-shaders.js';
-import { EFFECT_CHOICES, brightnessOf, canvasVideoModel, effectOf, sizeLabel } from '../web/canvas-video.js';
+import { EFFECT_CHOICES, bindCanvasVideo, brightnessOf, canvasVideoModel, effectOf, sizeLabel } from '../web/canvas-video.js';
 
 const CELLS_SENTENCE = 'At 1x a cell of the picture is one screen pixel and this shows little; a smaller Scale shows it.';
 const count = (text, part) => text.split(part).length - 1;
@@ -45,6 +45,24 @@ const tests = {
     assert.ok(effect.includes('<option value="off"'));
     for (const group of ['CRT', 'LCD and handhelds', 'Colour', 'Image']) assert.ok(effect.includes(`<optgroup label="${group}"`), group);
     assert.match(html, /id="brightness" type="range" min="50" max="200" step="5" value="100" data-default="100"/);
+  },
+  'a game with no screen effects has no Effects control and keeps Brightness and the rest': () => {
+    const html = canvasVideoModel({ effects: false });
+    assert.equal(count(html, 'id="effect"'), 0);
+    assert.equal(count(html, 'id="brightness"'), 1);
+    assert.equal(count(canvasVideoModel(), 'id="effect"'), 1);
+    assert.equal(count(canvasVideoModel({ picture: true, effects: false }), 'id="picturesize"'), 1);
+  },
+  'a saved effect is loaded when the game has effects and ignored when it has none': () => {
+    const element = () => ({ addEventListener() {}, classList: { toggle() {} }, style: { setProperty() {} }, ownerDocument: { addEventListener() {} } });
+    const bind = (options) => {
+      let loads = 0;
+      const core = { el: { frame: element() }, prefs: { get: (name, dflt) => (name === 'effect' ? 'crt' : dflt), set() {} }, toast() {}, toggle() {} };
+      bindCanvasVideo(core, { ...options, load: () => { loads++; return new Promise(() => {}); } });       // (the code of the effects never arrives: only whether it was asked for)
+      return loads;
+    };
+    assert.equal(bind({}), 1);
+    assert.equal(bind({ effects: false }), 0);
   },
   'the Scale list is 1x, 0.5x, 0.33x, 0.25x, and the smaller ones say how many screen pixels a cell is': () => {
     const html = canvasVideoModel({ picture: true });
