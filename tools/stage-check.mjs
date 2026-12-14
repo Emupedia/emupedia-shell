@@ -1529,6 +1529,56 @@ checks['the cleanEdge settings rows have icons, the colour among them'] = async 
   })()`);
   if (JSON.stringify(got) !== JSON.stringify([['Slopes', true], ['Line width', true], ['Highest colour', true]])) throw new Error(`got ${JSON.stringify(got)}`);
 };
+// the sliders of a page: what a game builds itself (raw rows, no class, an icon or none, a short name or a long one) is the same size as the shell's own (Master)
+const LONG_NAME = 'Vertical sensitivity of the mouse and the way it turns the view';
+const LONGER_NAME = 'Another name that is much too long for a slider and that has no help text';
+checks['every slider of a page is the same size: it starts and ends at the same place, whatever the rows are called, whether they have an icon, and without a class of their own'] = async () => {
+  await fresh();
+  await chrome.evaluate(`(async () => {
+    localStorage.clear();
+    const { createCanvasShell } = await import('/web/canvas-shell.js');
+    const range = (label, help = 'h') => ({ kind: 'range', label, min: 0, max: 100, step: 1, dflt: 100, live: true, ...(help ? { help } : {}), get: () => 100, set() {}, fmt: (v) => Math.round(v) + '%' });
+    const sound = (d) => { d.push(range('Music'), range('Sound FX'), range('Suit voice')); return d; };
+    const game = (d) => { d.push(range('Mouse sensitivity'), range(${JSON.stringify(LONG_NAME)}, 'How fast the mouse turns the view.'), range('Field of view'), range(${JSON.stringify(LONGER_NAME)}, '')); return d; };
+    const shell = createCanvasShell({ id: 't', canvas: document.getElementById('g'), stage: { label: 'Game' }, sdl: false, bar: { menu: { sound, game: { value: () => '', help: 'h', rows: game }, icons: { Music: 'note', 'Sound FX': 'sparkles', 'Field of view': 'eye' } } } });
+    shell.show();
+    shell.start();
+  })()`);
+  const seen = async (section) => chrome.evaluate(`(async () => {
+    ${ROWS}
+    if (!document.querySelector('#bar-panel .back')) { document.querySelector('#b-settings').click(); await wait(500); } else { await back(); }
+    await open(${JSON.stringify(section)});
+    await wait(200);
+    return [...document.querySelectorAll('#bar-panel .prange')].map((r) => {
+      const i = r.querySelector('input').getBoundingClientRect(), l = r.querySelector('.rl'), size = parseFloat(getComputedStyle(l).fontSize);
+      return { label: l.textContent.trim(), left: Math.round(i.left * 2) / 2, width: Math.round(i.width * 2) / 2, em: Math.round((l.clientWidth / size) * 100) / 100, size, ellipsis: getComputedStyle(l).textOverflow, clipped: l.scrollWidth > l.clientWidth + 1, icon: !!r.querySelector('.ico') };
+    });
+  })()`);
+  const bubbleOf = async (name) => chrome.evaluate(`(async () => {
+    const row = [...document.querySelectorAll('#bar-panel .prange')].find((r) => r.querySelector('.rl').textContent.trim() === ${JSON.stringify(name)});
+    row.dispatchEvent(new PointerEvent('pointerover', { bubbles: true }));
+    await new Promise((r) => setTimeout(r, 600));
+    const tip = document.querySelector('.tip-float');
+    return { on: tip.classList.contains('on'), label: tip.querySelector('.tip-label')?.textContent ?? null, help: tip.querySelector('.tip-help')?.textContent ?? null };
+  })()`);
+  const sound = await seen('Sound');
+  if (JSON.stringify(sound.map((r) => r.label)) !== JSON.stringify(['Master', 'Music', 'Sound FX', 'Suit voice'])) throw new Error('Sound: the sliders are ' + JSON.stringify(sound));
+  const game = await seen('Game');
+  if (JSON.stringify(game.map((r) => r.label)) !== JSON.stringify(['Mouse sensitivity', LONG_NAME, 'Field of view', LONGER_NAME])) throw new Error('Game: the sliders are ' + JSON.stringify(game));
+  for (const [section, got] of [['Sound', sound], ['Game', game]]) {
+    if (new Set(got.map((r) => r.left + '+' + r.width)).size !== 1) throw new Error(section + ': the sliders differ in where they start and how wide they are: ' + JSON.stringify(got));
+    if (got.some((r) => !r.icon)) throw new Error(section + ': a slider has no icon column, so it would start earlier than the others: ' + JSON.stringify(got));
+  }
+  if (sound.some((r) => r.clipped)) throw new Error('Sound: a short name is cut: ' + JSON.stringify(sound));
+  // a name that is too long ends in an ellipsis, and the column stops at 9em, so that the slider keeps its room (at most 2em less than where every name is short)
+  if (game.some((r) => r.em > 9.05)) throw new Error('Game: the label column is wider than 9em: ' + JSON.stringify(game));
+  if (game.map((r) => r.clipped).join() !== 'false,true,false,true' || game.some((r) => r.clipped && r.ellipsis !== 'ellipsis')) throw new Error('Game: only the two long names should be cut, with an ellipsis: ' + JSON.stringify(game));
+  if (game[0].width < sound[0].width - 2.1 * game[0].size) throw new Error('Game: the sliders lost more than 2em to the names: ' + game[0].width + ' against ' + sound[0].width);
+  // the bubble has the whole name, and the help text where the row has one
+  const withHelp = await bubbleOf(LONG_NAME), without = await bubbleOf(LONGER_NAME);
+  if (!withHelp.on || withHelp.label !== LONG_NAME || withHelp.help !== 'How fast the mouse turns the view.') throw new Error('the bubble of a cut name with help: ' + JSON.stringify(withHelp));
+  if (!without.on || without.label !== LONGER_NAME || without.help !== null) throw new Error('the bubble of a cut name without help: ' + JSON.stringify(without));
+};
 checks['the way back stays at the top of a long list while it is scrolled, nothing shows above it, and a row that the keyboard goes to is not under it'] = async () => {
   await fresh();
   await chrome.evaluate(`(async () => {

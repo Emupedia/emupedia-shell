@@ -193,6 +193,9 @@ shell.showEnd('Game ended', textTheGameLeft);
 A settings panel row is an object: `{ kind: 'go' | 'toggle' | 'action' | 'opt' | 'range' | 'info' | 'note' | 'grp' | 'sep', label, value, help, act }`.
 `ui` has the helpers the shell makes its own rows with (`selectRow`, `toggleRow`, `sliderRow`, `goRow`, `choiceRow` ({ label, value, help, choices() }: a row that opens a list of choices that the game keeps itself, each { label, help, checked, set() }, made at once, the list staying with the mark moved), `dataRows`, `restartRow`, `open`, `render`,
 `closePanel`, `arm`, `armed`, `disarm`, `sel`, `chosen`). A game says that something it shows has changed with a `refresh` event on its control.
+The shell sets the size of a slider (a `range` row, whether made with `sliderRow` or written by hand): every slider of a page has the same label column (7em, or as wide as the page's longest
+label, at most 9em) and the same icon column, so all start and end at the same place in every game. A name longer than the column ends in an ellipsis, so that it does not take the slider's room,
+and the bubble of the row has the whole name (and the row's `help`, if it has one). A row needs no class for that, and a slider row without an icon gets an empty one beside rows that have one.
 
 ### What the module exports
 
