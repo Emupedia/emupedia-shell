@@ -7,7 +7,7 @@
 // The Chrome has a profile of its own, no sound, the autoplay rules off, and a pointer lock that does nothing (a check must never take the mouse of the person
 // running it).  CHROME in the environment names another executable.  A Chrome with a window (headless: false) is started on a desktop object of its own on Windows
 // (start-on-desktop.ps1): it is not on the screen of the person running the check and cannot take their keyboard focus, which a window of Chrome that is kept in front does every few
-// seconds.  SHELL_CHECKS_SAME_DESKTOP=1 in the environment starts it on their desktop instead, to look at it.
+// seconds.  SHELL_CHECKS_SAME_DESKTOP=1 in the environment starts it on their desktop instead, to look at it.  It leaves nothing in the Temp folder (see NO_TEMP_LEFTOVERS).
 
 import { spawn, execSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -63,13 +63,20 @@ function startOnOwnDesktop(exe, args, desktop) {
   });
 }
 
+/** A Chrome with a profile that is new installs the extensions that are registered for the Windows user (a PDF reader's, for one) and unpacks them in the Temp folder (scoped_dir<pid>_<n>
+ *  and <guid>.tmp), and a check that kills it after a few seconds does so in the middle of that, which Chrome never cleans up: 20 to 50 MB of Temp for every run.  A check needs no extension,
+ *  no component update and no request that nobody asked for, so none of them is made (a Chrome that is closed a second after it starts still leaves a chrome_url_fetcher folder without the last two).
+ *  Every Chrome that a tool of the shell or of a game starts without launchChrome must have them too (tools/chrome-temp-test.mjs looks). */
+export const NO_TEMP_LEFTOVERS = ['--disable-extensions', '--disable-component-update', '--disable-background-networking'];
+export const CHROME_EXE = CHROME;
+
 /** Starts Chrome and connects to its page.  headless: 'new', 'old' or false for a window (on a desktop of its own on Windows, see above).  args are more Chrome switches. */
 export async function launchChrome({ port = 9333, profile, headless = 'new', args = [] } = {}) {
   const dir = profile || fs.mkdtempSync(path.join(os.tmpdir(), 'shell-chrome-'));
   const chromeArgs = [
     ...(headless ? [`--headless=${headless}`] : []), `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, '--mute-audio',
     '--autoplay-policy=no-user-gesture-required', '--no-first-run', '--no-default-browser-check', '--disable-background-timer-throttling',
-    '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--window-size=1280,800', ...args, 'about:blank',
+    '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', ...NO_TEMP_LEFTOVERS, '--window-size=1280,800', ...args, 'about:blank',
   ];
   const own = !headless && process.platform === 'win32' && !process.env.SHELL_CHECKS_SAME_DESKTOP;
   let stderr = '', process_ = null, target = null;
