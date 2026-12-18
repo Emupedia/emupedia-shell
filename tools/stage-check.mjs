@@ -47,11 +47,13 @@ const checks = {
   'the picture kind is as it was': async () => {
     await fresh();
     await chrome.evaluate(BUILD_DOS);
-    // (the pictures of the stage name the local server, which has a different port each time)
-    const html = (await chrome.evaluate(`document.querySelector('#stage').outerHTML`)).replaceAll(server.url, 'http://SITE/');
+    // (the pictures of the stage name the local server, which has a different port each time; and the logo of About Emupedia is the Christmas one for the last twelve days of the year, and was a PNG:
+    // only that it is the logo is compared, the logo's own check is below)
+    const plain = (text) => text.replaceAll(server.url, 'http://SITE/').replace(/emupedia-logo(?:-xmas)?\.(?:png|svg)/g, 'emupedia-logo.IMAGE');
+    const html = plain(await chrome.evaluate(`document.querySelector('#stage').outerHTML`));
     if (process.argv.includes('--snapshot')) { fs.mkdirSync(path.dirname(SNAPSHOT), { recursive: true }); fs.writeFileSync(SNAPSHOT, html); console.log(`wrote ${SNAPSHOT} (${html.length} characters)`); return; }
     if (!fs.existsSync(SNAPSHOT)) throw new Error('there is no build/stage-indexed.html: run with --snapshot on the unchanged code first');
-    const was = fs.readFileSync(SNAPSHOT, 'utf8');
+    const was = plain(fs.readFileSync(SNAPSHOT, 'utf8'));
     if (html !== was) {
       let i = 0;
       while (html[i] === was[i]) i++;
@@ -2751,6 +2753,28 @@ checks['the display is the size of the frame in device pixels, and follows the f
   } finally {
     await chrome.send('Emulation.clearDeviceMetricsOverride');
   }
+};
+
+// the logo of About Emupedia by the date of the page's clock (the page gets a Date that starts at the given local time and goes on from there, until the next navigation after the script is removed)
+checks['About Emupedia, the bar and the minimal bar have the standard logo, and the Christmas one from December 20 (December 19 in a leap year) to December 31, and each file loads'] = async () => {
+  const days = [['2026-12-19T23:50:00', 'emupedia-logo.svg'], ['2026-12-20T00:10:00', 'emupedia-logo-xmas.svg'], ['2026-12-31T23:50:00', 'emupedia-logo-xmas.svg'], ['2027-01-01T00:10:00', 'emupedia-logo.svg'],
+    ['2028-12-18T23:50:00', 'emupedia-logo.svg'], ['2028-12-19T00:10:00', 'emupedia-logo-xmas.svg']];
+  const got = [];
+  for (const [when] of days) {
+    const { identifier } = await chrome.send('Page.addScriptToEvaluateOnNewDocument', {
+      source: `(() => { const Real = Date, base = new Real('${when}').getTime(), start = Real.now(); globalThis.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(base + (Real.now() - start)); } static now() { return base + (Real.now() - start); } }; })();`,
+    });
+    try {
+      await fresh();
+      await chrome.evaluate(BUILD_DOS);
+      got.push(await chrome.evaluate(`(async () => { const i = document.querySelector('#help-about [data-about="emupedia"] img.about-logo'); const bar = document.querySelector('#b-logo img.bar-logo'), mini = document.querySelector('#b-mini img.bar-logo'); await Promise.all([i, bar, mini].map((x) => x.decode().catch(() => { /* said by loaded */ }))); const ok = (x) => x.complete && x.naturalWidth > 0; return { file: i.src.split('/').pop(), loaded: ok(i), bar: bar.src.split('/').pop(), mini: mini.src.split('/').pop(), barLoaded: ok(bar) && ok(mini) }; })()`));
+    } finally {
+      await chrome.send('Page.removeScriptToEvaluateOnNewDocument', { identifier });
+    }
+  }
+  await fresh();
+  const wrong = days.map(([when, file], n) => (got[n].file !== file || !got[n].loaded || got[n].bar !== file || got[n].mini !== file || !got[n].barLoaded ? `${when}: ${JSON.stringify(got[n])}, expected ${file} in About, the bar and the minimal bar` : '')).filter(Boolean);
+  if (wrong.length) throw new Error(wrong.join('\n      '));
 };
 
 let failed = 0;
