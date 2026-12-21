@@ -229,6 +229,8 @@ const BUILD_KEYS = `(async () => {
   window.__calls = [];
   window.__bindings = { w: '+forward', UPARROW: '+forward', SPACE: '+jump', e: '+use' };
   if (window.__withMouse) window.__bindings.MOUSE1 = '+use';
+  if (window.__ownNames) Object.assign(window.__bindings, { 'Mouse Left': '+use', 'Mouse Right': '+jump', 'Mouse 4': '+forward', 'Wheel': '+forward' });
+  if (window.__middle) window.__bindings['Mouse Middle'] = '+use';
   if (window.__wheel) Object.assign(window.__bindings, { MOUSE2: '+jump', MWHEELUP: '+forward' });
   if (window.__clusters) Object.assign(window.__bindings, { s: '+back', DOWNARROW: '+back', a: '+moveleft', LEFTARROW: '+left', d: '+moveright', RIGHTARROW: '+right', q: '+forward' });
   if (window.__turnKeys) Object.assign(window.__bindings, { ',': '+left', '.': '+right' });
@@ -241,6 +243,9 @@ const BUILD_KEYS = `(async () => {
         { id: '+left', label: 'Turn left', group: 'Movement' }, { id: '+right', label: 'Turn right', group: 'Movement' }] : []),
     ],
     slots: 2, live: true,
+    // (a game that names its buttons its own way says which of the picture's it means: paints)
+    ...(window.__ownNames ? { mouse: { buttons: [{ key: 'Mouse Left', label: 'Left mouse button', paints: 'left' }, { key: 'Mouse Right', label: 'Right mouse button', paints: 'right' }, { key: 'Mouse Middle', label: 'Middle mouse button', paints: 'middle' },
+      { key: 'Mouse 4', label: 'Mouse button 4' }, { key: 'Wheel', label: 'Mouse wheel', paints: 'wheel' }] } } : {}),
     ...(window.__withMouse ? { mouse: { buttons: [{ key: 'MOUSE1', label: 'Left button' }, { key: 'MOUSE2', label: 'Right button' }, ...(window.__wheel ? [{ key: 'MOUSE3', label: 'Middle button' }, { key: 'MWHEELUP', label: 'Wheel up' }, { key: 'MWHEELDOWN', label: 'Wheel down' }] : [])] } } : {}),
     available: () => window.__ready,
     ...(window.__noCode ? {} : { code: (k) => ({ w: 'KeyW', UPARROW: 'ArrowUp', SPACE: 'Space', e: 'KeyE', q: 'KeyQ', s: 'KeyS', a: 'KeyA', d: 'KeyD', DOWNARROW: 'ArrowDown', LEFTARROW: 'ArrowLeft', RIGHTARROW: 'ArrowRight', ',': 'Comma', '.': 'Period' }[k] ?? '') }),
@@ -737,6 +742,22 @@ checks['How to play draws the mouse as Raptor\'s page does: a picture with each 
     || JSON.stringify(mouse.notes) !== JSON.stringify(['Move the mouse to look around.'])) {
     throw new Error(`got ${JSON.stringify([got.mouse, mouse])}`);
   }
+};
+checks['a game that names its mouse buttons its own way says which of the picture\'s buttons they paint: the middle one has the wheel\'s colour when it does nothing itself'] = async () => {
+  await fresh();
+  await chrome.evaluate('window.__ownNames = true; window.__note = true;' + BUILD_KEYS);
+  const got = await chrome.evaluate(HOW_TO_PLAY);
+  // (Use, Jump and Move forward are the first three colours; the button 4 does Move forward too, so it has that colour; the middle button does nothing, so the wheel paints its place)
+  if (!got.mouse || JSON.stringify(got.mouse.buttons) !== JSON.stringify(['mbtn a0', 'mbtn a1', 'mbtn a2']) || JSON.stringify(got.mouse.dots) !== JSON.stringify(['dot a0', 'dot a1', 'dot a2', 'dot a2'])) {
+    throw new Error(`got ${JSON.stringify(got.mouse)}`);
+  }
+};
+checks['a button that paints the middle of the picture has it, and the wheel does not take it over'] = async () => {
+  await fresh();
+  await chrome.evaluate('window.__ownNames = true; window.__middle = true;' + BUILD_KEYS);
+  const got = await chrome.evaluate(HOW_TO_PLAY);
+  // (the middle button does Use again: Use is colour 0, and the picture's middle one is that, not the wheel's Move forward)
+  if (!got.mouse || JSON.stringify(got.mouse.buttons) !== JSON.stringify(['mbtn a0', 'mbtn a1', 'mbtn a0'])) throw new Error(`got ${JSON.stringify(got.mouse)}`);
 };
 checks['the picture of the mouse leaves a button with no action in no colour'] = async () => {
   await fresh();

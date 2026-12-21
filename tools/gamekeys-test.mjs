@@ -83,6 +83,10 @@ const tests = {
     bad({ mouse: {} }, 'keys.mouse.buttons');
     assert.throws(() => checkKeysProvider(null), /keys/);
   },
+  'checkKeysProvider takes a mouse button that says which button of the picture it paints, and refuses another word': () => {
+    for (const paints of ['left', 'right', 'middle', 'wheel']) checkKeysProvider({ ...provider(), mouse: { buttons: [{ key: 'Mouse Left', label: 'Left', paints }] } });
+    assert.throws(() => checkKeysProvider({ ...provider(), mouse: { buttons: [{ key: 'Mouse Left', label: 'Left', paints: 'top' }] } }), (e) => e.message.includes('keys.mouse.buttons') && e.message.includes('"top"'));
+  },
   'checkKeysProvider takes a code(key) for the key pictures, and says what is wrong with one that is not a function': () => {
     checkKeysProvider({ ...provider(), code: () => 'KeyW' });
     assert.throws(() => checkKeysProvider({ ...provider(), code: 5 }), (e) => e.message.includes('keys.code'));
