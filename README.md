@@ -222,7 +222,7 @@ Without it the Depixelizing choices run on the page's own thread.
 
 ## Games with their own canvas
 
-`createShell` is for a game with a 320x200 8-bit picture. A game that draws its own canvas and reads its own keyboard and mouse (an Emscripten and SDL2 game: Half-Life 1, in [emupedia-game-half-life1](https://github.com/Emupedia/emupedia-game-half-life1), and Quake II, in [emupedia-game-quake2](https://github.com/Emupedia/emupedia-game-quake2))
+`createShell` is for a game with a 320x200 8-bit picture. A game that draws its own canvas and reads its own keyboard and mouse (an Emscripten and SDL game: Half-Life 1, in [emupedia-game-half-life1](https://github.com/Emupedia/emupedia-game-half-life1), Quake II, in [emupedia-game-quake2](https://github.com/Emupedia/emupedia-game-quake2), and Halo: Combat Evolved, in [emupedia-game-halo1](https://github.com/Emupedia/emupedia-game-halo1))
 uses `createCanvasShell` from `canvas-shell.js` instead. It builds the same stage, game bar, settings panel and page around the game's canvas, and imports none of the picture,
 scaler, renderer, DOS input or touch code, so the page downloads none of it.
 
