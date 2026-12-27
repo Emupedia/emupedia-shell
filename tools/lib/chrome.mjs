@@ -24,12 +24,14 @@ const TYPES = {
   '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.zip': 'application/zip', '.txt': 'text/plain', '.sf2': 'application/octet-stream',
 };
 
-/** Serves `folder` on 127.0.0.1 (port 0: any free one) and answers 404 for anything outside it.  virtual: { '/page.html': 'text' } adds pages that are not files. */
-export function serveFolder(folder, port = 0, virtual = {}) {
+/** Serves `folder` on 127.0.0.1 (port 0: any free one) and answers 404 for anything outside it.  virtual: { '/page.html': 'text' } adds pages that are not files.
+ *  onRequest(path): told every path that is asked for. */
+export function serveFolder(folder, port = 0, virtual = {}, onRequest = null) {
   const root = path.resolve(folder);
   const server = http.createServer((request, response) => {
     let url;
     try { url = decodeURIComponent(request.url.split('?')[0]); } catch { response.writeHead(400); return response.end('bad request'); }
+    onRequest?.(url);
     if (url in virtual) { response.writeHead(200, { 'Content-Type': TYPES[path.extname(url)] || 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); return response.end(virtual[url]); }
     if (url.includes('\\') || url.split('/').includes('..')) { response.writeHead(404); return response.end('not found'); }
     let file = path.join(root, url);
@@ -133,7 +135,7 @@ export async function launchChrome({ port = 9333, profile, headless = 'new', arg
         try { value = await this.evaluate(expression); } catch { /* the page is not ready for it yet */ }
         if (value) return value;
         if (Date.now() > end) throw new Error(`timed out waiting for ${what}`);
-        await sleep(200);
+        await sleep(25);                                                    // (looked at often: a check waits this way for every page it loads)
       }
     },
     async close() {

@@ -1,7 +1,11 @@
 // Browser checks of the stage, the core and the bar of the shell, in a Chrome of its own (tools/lib/chrome.mjs):
 //
-//   node tools/stage-check.mjs [--snapshot]
+//   node tools/stage-check.mjs [--snapshot] [--only=<text>] [--only-file=<json>] [--record=<json>] [--gl]
 //
+// --gl: on Windows, Chrome draws with OpenGL instead of Direct3D, which compiles the scalers' shaders far faster (tools/test.mjs does this except with --all).
+// Without it the graphics are those of a player on Windows: run without it before a release.
+// --only: just the checks whose name has the text.  --only-file: just the checks named in a JSON list.  --record: writes, for each check that ran, whether it
+// passed, how long it took and which files it loaded or read (tools/test.mjs runs a check again when one of those changed).
 // --snapshot writes build/stage-indexed.html, the stage as it is for a game with the 320x200 picture (what Raptor has), from the code as it is now: make it before a change
 // to dom.js, and the check "the picture kind is as it was" then shows that the change left that kind alone.
 
@@ -10,20 +14,30 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { launchChrome, serveFolder, sleep } from './lib/chrome.mjs';
+import { takeReads } from './lib/record-deps.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SNAPSHOT = path.join(root, 'build', 'stage-indexed.html');
 const ONLY = process.argv.find((a) => a.startsWith('--only='))?.slice(7);        // --only=<text>: just the checks whose name has it
 
-const PAGE = '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/web/style.css"><body><main></main><canvas id="g" width="640" height="480"></canvas></body>';
+// (animations and transitions take no time in this page, so that what is measured is where things end up, at once: no check looks at one while it runs)
+const PAGE = '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/web/style.css"><style>*, *::before, *::after { animation-duration: 0s !important; animation-delay: 0s !important; transition-duration: 0s !important; transition-delay: 0s !important }</style><body><main></main><canvas id="g" width="640" height="480"></canvas></body>';
 
 // the settings model controls that a game with its own canvas keeps
 const CANVAS_MODEL = ['b-forget', 'barcorner', 'barpos', 'fpsshow', 'pick-import'];
 // the elements of the stage (outside the model) that only the 320x200 picture has
 const PICTURE_ONLY = ['b-aspect', 'b-capture', 'b-wide', 'backdrop', 'scanmask', 'screen'];
 
-const server = await serveFolder(root, 0, { '/check.html': PAGE });
-const chrome = await launchChrome({ port: 9400 + Math.floor(Math.random() * 90) });
+const argument = (name) => process.argv.find((a) => a.startsWith(`${name}=`))?.slice(name.length + 1);
+const NAMES = argument('--only-file') ? new Set(JSON.parse(fs.readFileSync(argument('--only-file'), 'utf8'))) : null;
+const RECORD = argument('--record');
+// what the page that is open has asked for, and what the check that runs has asked for, and its first request (a check that starts with a new page asks for it first)
+let onPage = new Set(), asked = new Set(), firstAsked = null;
+const server = await serveFolder(root, 0, { '/check.html': PAGE }, (url) => {
+  firstAsked ??= url;
+  if (url === '/check.html') onPage = new Set(); else { onPage.add(url.slice(1)); asked.add(url.slice(1)); }
+});
+const chrome = await launchChrome({ port: 9400 + Math.floor(Math.random() * 90), args: process.argv.includes('--gl') && process.platform === 'win32' ? ['--use-angle=gl'] : [] });
 // a page that has had a real click asks before it is left (the shell's "Ask before closing"): accept, or the next navigation never ends
 chrome.onEvent((event) => { if (event.method === 'Page.javascriptDialogOpening') chrome.send('Page.handleJavaScriptDialog', { accept: true }).catch(() => {}); });
 const fresh = async () => { await chrome.navigate(`${server.url}check.html`); await chrome.waitFor(`document.readyState === 'complete' && !!document.querySelector('main')`, 10000, 'the page'); };
@@ -118,8 +132,13 @@ const ROWS = `const rows = () => [...document.querySelectorAll('#bar-panel .prow
     value: e.querySelector('.rv') ? e.querySelector('.rv').textContent.trim() : '',
   }));
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  const open = async (label) => { [...document.querySelectorAll('#bar-panel .prow')].find((e) => { const t = e.querySelector('.rl').textContent.trim(); return t === label || (t.startsWith(label + ' (') && /\\(\\d+\\u00d7\\d+\\)$/.test(t)); }).click(); await wait(400); };   // (a Scale label may say its resolution: "0.5x (960x540)")
-  const back = async () => { document.querySelector('#bar-panel .prow.back').click(); await wait(400); };`;
+  // after a click the panel is drawn at once; what comes later is a changed switch's new state (a frame or two) and the key pictures: no pause of a fixed length
+  const panelDrawn = () => Promise.race([wait(500), (async () => {
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    await Promise.all([...document.querySelectorAll('#bar-panel img')].map((i) => i.decode().catch(() => {})));
+  })()]);
+  const open = async (label) => { [...document.querySelectorAll('#bar-panel .prow')].find((e) => { const t = e.querySelector('.rl').textContent.trim(); return t === label || (t.startsWith(label + ' (') && /\\(\\d+\\u00d7\\d+\\)$/.test(t)); }).click(); await panelDrawn(); };   // (a Scale label may say its resolution: "0.5x (960x540)")
+  const back = async () => { document.querySelector('#bar-panel .prow.back').click(); await panelDrawn(); };`;
 const BUILD_BAR = `(async () => {
   const { buildStage } = await import('/web/dom.js');
   const { createCore } = await import('/web/core.js');
@@ -144,7 +163,7 @@ checks['the bar of a canvas stage lists only the sections the game has'] = async
   const got = await chrome.evaluate(`(async () => {
     ${ROWS}
     document.querySelector('#b-settings').click();
-    await wait(500);
+    await panelDrawn();
     const out = { top: rows().filter((r) => r.cls.includes('go')).map((r) => r.label) };
     await open('Sound'); out.sound = rows().filter((r) => !r.cls.includes('back')).map((r) => r.label); await back();
     await open('User Interface'); out.interface = rows().filter((r) => !r.cls.includes('back') && !r.cls.includes('sep')).map((r) => r.label); await back();
@@ -283,9 +302,9 @@ const BUILD_KEYS = `(async () => {
 const KEYS_SCREEN = `${ROWS}
   const press = (init) => document.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }));
   const screen = () => rows().filter((r) => !r.cls.includes('back')).map((r) => [r.cls.includes('grp') ? 'grp' : r.cls.includes('sep') ? 'sep' : r.cls.includes('note') ? 'note' : 'row', r.label, r.value]);
-  const click = async (label) => { [...document.querySelectorAll('#bar-panel .prow')].find((e) => e.querySelector('.rl').textContent.trim() === label).click(); await wait(300); };
+  const click = async (label) => { [...document.querySelectorAll('#bar-panel .prow')].find((e) => e.querySelector('.rl').textContent.trim() === label).click(); await panelDrawn(); };
   document.querySelector('#b-settings').click();
-  await wait(500);
+  await panelDrawn();
   await open('Controls');
   await open('Keyboard controls');
   await open('Redefine keyboard keys');`;
@@ -296,7 +315,7 @@ checks['a game with a key provider has Controls with the keys screen; one withou
   const got = await chrome.evaluate(`(async () => {
     ${ROWS}
     document.querySelector('#b-settings').click();
-    await wait(500);
+    await panelDrawn();
     const top = rows().filter((r) => r.cls.includes('go')).map((r) => r.label);
     await open('Controls');
     const controls = rows().filter((r) => !r.cls.includes('back')).map((r) => r.label);
@@ -452,10 +471,10 @@ checks['the mouse screen lists the provider\'s buttons with their actions, and a
   await chrome.evaluate(WITH_MOUSE + BUILD_KEYS);
   const got = await chrome.evaluate(`(async () => {
     ${ROWS}
-    const click = async (label) => { [...document.querySelectorAll('#bar-panel .prow')].find((e) => e.querySelector('.rl').textContent.trim() === label).click(); await wait(300); };
+    const click = async (label) => { [...document.querySelectorAll('#bar-panel .prow')].find((e) => e.querySelector('.rl').textContent.trim() === label).click(); await panelDrawn(); };
     const labels = () => rows().filter((r) => !r.cls.includes('back') && !r.cls.includes('sep')).map((r) => r.label + (r.value ? ' = ' + r.value : ''));
     document.querySelector('#b-settings').click();
-    await wait(500);
+    await panelDrawn();
     await open('Controls');
     const controls = labels();
     await open('Mouse controls');
@@ -489,7 +508,7 @@ checks['Export data works when the game answers with a promise'] = async () => {
     URL.createObjectURL = (blob) => { made.push({ type: blob.type, size: blob.size }); return realCreate.call(URL, blob); };
     HTMLAnchorElement.prototype.click = function () { made.push({ download: this.download }); };
     document.querySelector('#b-settings').click();
-    await wait(500);
+    await panelDrawn();
     await open('Game');
     await open('Export data');
     await wait(500);
@@ -526,7 +545,7 @@ checks['the Sound section has the master volume and the game\'s volumes, and a m
   const got = await chrome.evaluate(`(async () => {
     ${ROWS}
     document.querySelector('#b-settings').click();
-    await wait(500);
+    await panelDrawn();
     await open('Sound');
     const labels = rows().filter((r) => !r.cls.includes('back')).map((r) => r.label);
     const music = [...document.querySelectorAll('#bar-panel .prange')].find((r) => r.querySelector('.rl').textContent.trim() === 'Music').querySelector('input');
@@ -640,7 +659,7 @@ checks['a click on the game after the settings panel gives it the keyboard back,
 const HOW_TO_PLAY = `(async () => {
   ${ROWS}
   document.querySelector('#b-settings').click();
-  await wait(500);
+  await panelDrawn();
   await open('How to play');
   const how = document.querySelector('#bar-panel .how');
   const caps = (li) => [...li.querySelectorAll('.caps > *')].map((c) => (c.tagName === 'IMG' ? 'img:' + c.alt : 'text:' + c.textContent.trim()));
@@ -809,7 +828,7 @@ checks['a place of a cluster with no key is blank, and a cluster with no key at 
 checks['a game with no key provider and no INI keys has no How to play row'] = async () => {
   await fresh();
   await chrome.evaluate(BUILD_BAR);
-  const got = await chrome.evaluate(`(async () => { ${ROWS} document.querySelector('#b-settings').click(); await wait(500); return rows().filter((r) => r.cls.includes('go')).map((r) => r.label); })()`);
+  const got = await chrome.evaluate(`(async () => { ${ROWS} document.querySelector('#b-settings').click(); await panelDrawn(); return rows().filter((r) => r.cls.includes('go')).map((r) => r.label); })()`);
   if (got.includes('How to play')) throw new Error(`got ${got}`);
 };
 // a canvas shell whose bar options are given as an expression (they may hold functions); a download that the bar starts is counted and not made
@@ -827,7 +846,7 @@ const MAKE_GAME_SHELL = (barOptions) => `(async () => {
 const HELP_OF = (...labels) => `(async () => {
   ${ROWS}
   document.querySelector('#b-settings').click();
-  await wait(500);
+  await panelDrawn();
   const help = (label) => [...document.querySelectorAll('#bar-panel .prow, #bar-panel .prange')].find((e) => e.querySelector('.rl').textContent.trim() === label)?.dataset.help ?? null;
   return Object.fromEntries(${JSON.stringify(labels)}.map((l) => [l, help(l)]));
 })()`;
@@ -848,7 +867,7 @@ checks['the help of Ask before closing is the bar\'s own unless the game words i
   const help = () => chrome.evaluate(`(async () => {
     ${ROWS}
     document.querySelector('#b-settings').click();
-    await wait(500);
+    await panelDrawn();
     await open('User Interface');
     return [...document.querySelectorAll('#bar-panel .prow')].find((e) => e.querySelector('.rl').textContent.trim() === 'Ask before closing the page').dataset.help;
   })()`);
@@ -866,7 +885,7 @@ checks['the Video list of a canvas shell does not end with a separator'] = async
   const got = await chrome.evaluate(`(async () => {
     ${ROWS}
     document.querySelector('#b-settings').click();
-    await wait(500);
+    await panelDrawn();
     await open('Video');
     return rows().filter((r) => !r.cls.includes('back')).map((r) => (r.cls.includes('sep') ? '---' : r.label));
   })()`);
@@ -878,7 +897,7 @@ checks['Export data with nothing to export says so and downloads nothing, and wi
     window.__export = ${files};
     ${ROWS}
     document.querySelector('#b-settings').click();
-    await wait(500);
+    await panelDrawn();
     await open('Game');
     await open('Export data');
     await wait(500);
@@ -967,7 +986,7 @@ checks['a canvas game with an Aspect ratio, a Renderer, a Frame rate and its own
   const got = await chrome.evaluate(`(async () => {
     ${ROWS}
     document.querySelector('#b-settings').click();
-    await wait(500);
+    await panelDrawn();
     await open('Video');
     const list = [...document.querySelectorAll('#bar-panel .prow, #bar-panel .prange')].filter((e) => !e.classList.contains('back'));
     return list.map((e) => ({ label: (e.querySelector('.rl') || e).textContent.trim(), value: e.querySelector('.rv')?.textContent.trim() ?? '', disabled: e.getAttribute('aria-disabled') === 'true', icon: !!e.querySelector('.ico svg') }));
@@ -980,7 +999,7 @@ checks['a canvas game with an Aspect ratio, a Renderer, a Frame rate and its own
   }
 };
 checks['the Interface list of a canvas game with an Aspect ratio has Widescreen filler, and one without has none'] = async () => {
-  const interfaceRows = () => chrome.evaluate(`(async () => { ${ROWS} document.querySelector('#b-settings').click(); await wait(500); await open('User Interface'); return rows().filter((r) => !r.cls.includes('back') && !r.cls.includes('sep')).map((r) => r.label); })()`);
+  const interfaceRows = () => chrome.evaluate(`(async () => { ${ROWS} document.querySelector('#b-settings').click(); await panelDrawn(); await open('User Interface'); return rows().filter((r) => !r.cls.includes('back') && !r.cls.includes('sep')).map((r) => r.label); })()`);
   await fresh();
   await chrome.evaluate(MAKE_ASPECT_SHELL());
   const withAspect = await interfaceRows();
@@ -1093,7 +1112,7 @@ checks['the Brightness and Gamma sliders of the Video list are as wide as each o
   const got = await chrome.evaluate(`(async () => {
     ${ROWS}
     document.querySelector('#b-settings').click();
-    await wait(500);
+    await panelDrawn();
     await open('Video');
     const bars = [...document.querySelectorAll('#bar-panel .prange')];
     const box = (row, selector) => { const r = row.querySelector(selector).getBoundingClientRect(); return { left: r.left, width: r.width }; };
@@ -1132,7 +1151,7 @@ checks['a game can name an icon of the table for a row of its own: the About row
   const aboutIcon = async (icons) => {
     await fresh();
     await chrome.evaluate(`window.__icons = ${JSON.stringify(icons)};` + BUILD_BAR);
-    return chrome.evaluate(`(async () => { ${ROWS} document.querySelector('#b-settings').click(); await wait(500); await open('About'); return [...document.querySelectorAll('#bar-panel .prow')].filter((e) => !e.classList.contains('back')).map((e) => [e.querySelector('.rl').textContent.trim(), e.querySelector('.ico svg path')?.getAttribute('d')?.slice(0, 12) ?? null]); })()`);
+    return chrome.evaluate(`(async () => { ${ROWS} document.querySelector('#b-settings').click(); await panelDrawn(); await open('About'); return [...document.querySelectorAll('#bar-panel .prow')].filter((e) => !e.classList.contains('back')).map((e) => [e.querySelector('.rl').textContent.trim(), e.querySelector('.ico svg path')?.getAttribute('d')?.slice(0, 12) ?? null]); })()`);
   };
   const named = await aboutIcon({ 'About G': 'jet' }), plain = await aboutIcon({});
   if (JSON.stringify(named) !== JSON.stringify([['About G', 'M12 2.5l1.8 '], ['About Emupedia', named[1][1]]]) || !named[1][1] || plain[0][1] !== null) throw new Error(`named ${JSON.stringify(named)}, plain ${JSON.stringify(plain)}`);
@@ -1145,7 +1164,7 @@ checks['the Game section has the icon of the game\'s About row when the game nam
       ${ROWS}
       const d = (row) => row?.querySelector('.ico svg path')?.getAttribute('d')?.slice(0, 12) ?? null;
       document.querySelector('#b-settings').click();
-      await wait(500);
+      await panelDrawn();
       const top = d([...document.querySelectorAll('#bar-panel .prow')].find((e) => e.querySelector('.rl').textContent.trim() === 'Game'));
       await open('Game');
       return [top, d(document.querySelector('#bar-panel .prow.back'))];
@@ -1167,7 +1186,7 @@ checks['the Aspect ratio, Widescreen filler and Master rows show the drawing of 
     const of = (id) => drawn(document.querySelector('#' + id + ' svg'));
     const out = [];
     document.querySelector('#b-settings').click();
-    await wait(500);
+    await panelDrawn();
     for (const [section, label, id] of [['Video', 'Aspect ratio', 'b-aspect'], ['User Interface', 'Widescreen filler', 'b-wide'], ['Sound', 'Master', 'b-sound']]) {
       await open(section);
       const lines = [...document.querySelectorAll('#bar-panel .prow, #bar-panel .prange')].filter((r) => r.querySelector('.ico svg'));
@@ -1184,7 +1203,7 @@ checks['a game that moves its own Brightness and Gamma (light.watch) has the sli
   await chrome.evaluate(MAKE_ASPECT_SHELL().replace('light: {', 'light: { watch: 40,'));
   const panel = () => chrome.evaluate(`[...document.querySelectorAll('#bar-panel .prange')].filter((r) => /^(Brightness|Gamma)$/.test(r.querySelector('.rl').textContent.trim())).map((r) => [r.querySelector('input').value, r.querySelector('.rv').textContent])`);
   const model = () => chrome.evaluate(`[document.getElementById('brightness').value, document.getElementById('gamma').value]`);
-  await chrome.evaluate(`(async () => { ${ROWS} document.querySelector('#b-settings').click(); await wait(500); await open('Video'); })()`);
+  await chrome.evaluate(`(async () => { ${ROWS} document.querySelector('#b-settings').click(); await panelDrawn(); await open('Video'); })()`);
   const start = await model();
   // the game's own Video options moved them
   await chrome.evaluate(`window.__lightNow = { brightness: 60, gamma: 10 };`);
@@ -1236,7 +1255,7 @@ checks['a game that moves its own volumes (volumesWatch) has the Sound rows of t
   await chrome.evaluate(MAKE_VOLUME_SHELL(40));
   const panel = () => chrome.evaluate(`[...document.querySelectorAll('#bar-panel .prange')].filter((r) => r.querySelector('.rl').textContent.trim() !== 'Master').map((r) => [r.querySelector('.rl').textContent.trim(), r.querySelector('input').value, r.querySelector('.rv').textContent])`);
   const model = () => chrome.evaluate(`['vol-music', 'vol-sfx', 'vol-suit'].map((id) => document.getElementById(id).value)`);
-  await chrome.evaluate(`(async () => { ${ROWS} document.querySelector('#b-settings').click(); await wait(500); await open('Sound'); })()`);
+  await chrome.evaluate(`(async () => { ${ROWS} document.querySelector('#b-settings').click(); await panelDrawn(); await open('Sound'); })()`);
   const start = { model: await model(), panel: await panel() };
   // the game's own Audio screen moved two of them
   await chrome.evaluate(`window.__volNow = { sfx: 35, music: 100, suit: 80 };`);
@@ -1288,7 +1307,7 @@ checks['a game with options.capture has the Capture mouse button in its bar and,
     ${ROWS}
     const button = document.getElementById('b-capture');
     document.querySelector('#b-settings').click();
-    await wait(500);
+    await panelDrawn();
     const top = rows().filter((r) => r.cls.includes('go')).map((r) => r.label);
     let controls = [], inControls = [];
     const listed = () => rows().filter((r) => !r.cls.includes('back') && !r.cls.includes('sep')).map((r) => [r.label, r.cls.includes('on') || r.value]);
@@ -1308,12 +1327,12 @@ checks['a game with options.capture has the Capture mouse button in its bar and,
 const MOUSE_CLICK = (label) => `(async () => {
   ${ROWS}
   document.querySelector('#b-settings').click();
-  await wait(500);
+  await panelDrawn();
   await open('Controls');
   await open('Mouse controls');
   const before = [...document.querySelectorAll('#bar-panel .prow:not(.back)')].map((e) => e.querySelector('.rl').textContent.trim() + (e.getAttribute('aria-checked') === 'true' ? ' on' : ''));
   [...document.querySelectorAll('#bar-panel .prow')].find((e) => e.querySelector('.rl').textContent.trim() === ${JSON.stringify(label)}).click();
-  await wait(300);
+  await panelDrawn();
   const after = [...document.querySelectorAll('#bar-panel .prow:not(.back)')].map((e) => e.querySelector('.rl').textContent.trim() + (e.getAttribute('aria-checked') === 'true' ? ' on' : ''));
   document.querySelector('#b-settings').click();
   return { before, after };
@@ -1349,7 +1368,7 @@ checks['the rows that the game adds to Mouse controls (bar.menu.mouse.rows) come
   const list = async () => chrome.evaluate(`(async () => {
     ${ROWS}
     document.querySelector('#b-settings').click();
-    await wait(500);
+    await panelDrawn();
     await open('Controls');
     const inControls = rows().filter((r) => !r.cls.includes('back')).map((r) => r.label);
     await open('Mouse controls');
@@ -1424,7 +1443,7 @@ checks['the display-rate choice of the Frame rate list says the rate of the scre
   const got = await chrome.evaluate(`(async () => {
     ${ROWS}
     document.querySelector('#b-settings').click();
-    await wait(500);
+    await panelDrawn();
     await open('Video');
     const row = [...document.querySelectorAll('#bar-panel .prow')].find((e) => e.querySelector('.rl').textContent.trim() === 'Frame rate');
     const names = [...document.querySelectorAll('#smooth option')].map((o) => o.textContent);
@@ -1477,7 +1496,7 @@ checks['the rows of a full canvas game are the rows of the mapping table: those 
   const got = await chrome.evaluate(`(async () => {
     ${ROWS}
     document.querySelector('#b-settings').click();
-    await wait(500);
+    await panelDrawn();
     const labels = () => rows().filter((r) => !r.cls.includes('back') && !r.cls.includes('sep') && !r.cls.includes('grp') && !r.cls.includes('note')).map((r) => r.label);
     const out = { top: rows().filter((r) => r.cls.includes('go')).map((r) => r.label), sections: {} };
     for (const name of ['Game', 'Video', 'Sound', 'Controls', 'User Interface']) { await open(name); out.sections[name] = labels(); await back(); }
@@ -1509,22 +1528,22 @@ checks['the remapping rows have the icons that the game names: an action in each
     const row = (label) => [...document.querySelectorAll('#bar-panel .prow')].find((e) => e.querySelector('.rl')?.textContent.trim() === label);
     const out = {};
     document.querySelector('#b-settings').click();
-    await wait(500);
+    await panelDrawn();
     await open('Controls');
     await open('Keyboard controls');
     await open('Redefine keyboard keys');
     out.keys = ['Move forward', 'Move forward (key 2)', 'Primary attack'].map((label) => drawing(row(label)));
     row('Move forward').click();
-    await wait(300);
+    await panelDrawn();
     out.empty = drawing(row('Leave this key empty'));
     row('Leave this key empty').click();
-    await wait(300);
+    await panelDrawn();
     await back(); await back();
     await open('Mouse controls');
     await open('Redefine mouse buttons');
     out.button = drawing(row('Left mouse button'));
     row('Left mouse button').click();
-    await wait(500);
+    await panelDrawn();
     out.head = drawing(document.querySelector('#bar-panel .prow.back'));
     return out;
   })()`);
@@ -1544,7 +1563,7 @@ checks['the cleanEdge settings rows have icons, the colour among them'] = async 
   const got = await chrome.evaluate(`(async () => {
     ${ROWS}
     document.querySelector('#b-settings').click();
-    await wait(500);
+    await panelDrawn();
     await open('Game');
     return [...document.querySelectorAll('#bar-panel .prow:not(.back), #bar-panel .prange')].map((e) => [e.querySelector('.rl').textContent.trim(), !!e.querySelector('.ico svg')]);
   })()`);
@@ -1567,7 +1586,7 @@ checks['every slider of a page is the same size: it starts and ends at the same 
   })()`);
   const seen = async (section) => chrome.evaluate(`(async () => {
     ${ROWS}
-    if (!document.querySelector('#bar-panel .back')) { document.querySelector('#b-settings').click(); await wait(500); } else { await back(); }
+    if (!document.querySelector('#bar-panel .back')) { document.querySelector('#b-settings').click(); await panelDrawn(); } else { await back(); }
     await open(${JSON.stringify(section)});
     await wait(200);
     return [...document.querySelectorAll('#bar-panel .prange')].map((r) => {
@@ -1613,9 +1632,8 @@ checks['the way back stays at the top of a long list while it is scrolled, nothi
   const got = await chrome.evaluate(`(async () => {
     ${ROWS}
     document.querySelector('#b-settings').click();
-    await wait(500);
+    await panelDrawn();
     await open('Game');
-    await wait(600);
     const panel = document.querySelector('#bar-panel'), head = () => panel.querySelector('.prow.back');
     const inBack = (y) => !!document.elementFromPoint(panel.getBoundingClientRect().left + panel.clientWidth / 2, y)?.closest('.prow.back');
     const out = { scrolls: panel.scrollHeight > panel.clientHeight + 100 };
@@ -1634,7 +1652,7 @@ checks['the way back stays at the top of a long list while it is scrolled, nothi
     panel.scrollTop = panel.scrollHeight;
     await wait(100);
     head().click();
-    await wait(500);
+    await panelDrawn();
     out.went = !panel.querySelector('.prow.back');
     return out;
   })()`);
@@ -1653,9 +1671,8 @@ checks['a highlighted row scrolled under the way back shows nowhere, not even at
   const corners = await chrome.evaluate(`(async () => {
     ${ROWS}
     document.querySelector('#b-settings').click();
-    await wait(500);
+    await panelDrawn();
     await open('Game');
-    await wait(700);
     const panel = document.querySelector('#bar-panel');
     panel.scrollTop = 200;
     await wait(100);
@@ -1726,8 +1743,11 @@ checks['FSR 1 enlarges the picture with smooth edges and leaves the flat colours
   const got = await chrome.evaluate(`(() => {
     const d = document.querySelector('#frame canvas.display');
     const gl = d.getContext('webgl2');
+    // the whole picture is read once (a read for each pixel waits for the graphics card every time: 30,000 of them took eight seconds)
+    const all = new Uint8Array(d.width * d.height * 4);
+    gl.readPixels(0, 0, d.width, d.height, gl.RGBA, gl.UNSIGNED_BYTE, all);
     // (x, y) as on the screen, from the top left: the display's rows go from the bottom
-    const px = (x, y) => { const a = new Uint8Array(4); gl.readPixels(x, d.height - 1 - y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, a); return [a[0], a[1], a[2]]; };
+    const px = (x, y) => { const i = ((d.height - 1 - y) * d.width + x) * 4; return [all[i], all[i + 1], all[i + 2]]; };
     let edge = 0;
     for (let x = 0; x < d.width; x++) { const [v] = px(x, 300); if (v > 40 && v < 215) edge++; }
     let halos = 0;
@@ -1757,9 +1777,9 @@ checks['a canvas game that can take a size has a Scaler list: FSR 1 draws at any
     const out = {};
     const pick = async (id, value) => { const select = document.getElementById(id); select.value = value; select.dispatchEvent(new Event('change', { bubbles: true })); await wait(700); };
     const shows = () => document.getElementById('frame').classList.contains('effect');
-    document.querySelector('#b-settings').click(); await wait(500); await open('Video');
+    document.querySelector('#b-settings').click(); await panelDrawn(); await open('Video');
     out.rows = rows().filter((r) => !r.cls.includes('back') && !r.cls.includes('sep')).map((r) => r.label + ' ' + r.value).slice(0, 2);
-    document.querySelector('#b-settings').click(); await wait(300);
+    document.querySelector('#b-settings').click(); await panelDrawn();
     await pick('scaling', 'fsr');
     out.atFull = shows();
     await pick('scaling', 'xbr');
@@ -1846,7 +1866,7 @@ checks['cleanEdge in a canvas game has its settings under its family, and they a
   })()`);
   const got = await chrome.evaluate(`(async () => {
     ${ROWS}
-    document.querySelector('#b-settings').click(); await wait(500); await open('Video'); await open('Scaler'); await open('RotSprite and cleanEdge');
+    document.querySelector('#b-settings').click(); await panelDrawn(); await open('Video'); await open('Scaler'); await open('RotSprite and cleanEdge');
     const labels = [...document.querySelectorAll('#bar-panel .prow:not(.back), #bar-panel .prange')].map((e) => e.querySelector('.rl').textContent.trim());
     await open('Slopes');
     return { labels, kept: localStorage.getItem('t.ce-slopes') };
@@ -1888,7 +1908,7 @@ checks['Redefine mouse buttons comes last in Mouse controls, after a separator, 
     return chrome.evaluate(`(async () => {
       ${ROWS}
       document.querySelector('#b-settings').click();
-      await wait(500);
+      await panelDrawn();
       await open('Controls');
       await open('Mouse controls');
       return [...document.querySelectorAll('#bar-panel .prow:not(.back), #bar-panel .sep')].map((e) => e.classList.contains('sep') ? '---' : e.querySelector('.rl').textContent.trim());
@@ -1905,7 +1925,7 @@ checks['Controls is Mouse controls, Keyboard controls, Touch controls and Gamepa
     return chrome.evaluate(`(async () => {
       ${ROWS}
       document.querySelector('#b-settings').click();
-      await wait(500);
+      await panelDrawn();
       await open('Controls');
       return rows().filter((r) => !r.cls.includes('back')).map((r) => r.label);
     })()`);
@@ -1921,7 +1941,7 @@ checks['a game can have a row that opens a list of choices of its own (ui.choice
     ${ROWS}
     const listed = () => [...document.querySelectorAll('#bar-panel .prow:not(.back)')].map((e) => e.querySelector('.rl').textContent.trim() + (e.getAttribute('aria-checked') === 'true' ? ' *' : '') + (e.querySelector('.rv')?.textContent.trim() ? ' = ' + e.querySelector('.rv').textContent.trim() : ''));
     document.querySelector('#b-settings').click();
-    await wait(500);
+    await panelDrawn();
     await open('Controls');
     await open('Gamepad controls');
     const before = listed();
@@ -1943,7 +1963,7 @@ checks['the rows that the game adds to Keyboard controls (bar.menu.keyboard.rows
     return chrome.evaluate(`(async () => {
       ${ROWS}
       document.querySelector('#b-settings').click();
-      await wait(500);
+      await panelDrawn();
       await open('Controls');
       await open('Keyboard controls');
       return [...document.querySelectorAll('#bar-panel .prow:not(.back), #bar-panel .sep')].map((e) => e.classList.contains('sep') ? '---' : e.querySelector('.rl').textContent.trim());
@@ -1966,7 +1986,7 @@ checks['the rows that the game adds to Touch controls (bar.menu.touch.rows) foll
   const got = await chrome.evaluate(`(async () => {
     ${ROWS}
     document.querySelector('#b-settings').click();
-    await wait(500);
+    await panelDrawn();
     await open('Controls');
     await open('Touch controls');
     return [...document.querySelectorAll('#bar-panel .prow:not(.back)')].map((e) => e.querySelector('.rl').textContent.trim());
@@ -1978,7 +1998,7 @@ const EXPORT_GAME = (files) => `{ data: { available: () => true, accept: ".zip",
 const EXPORT_CLICK = `(async () => {
   ${ROWS}
   document.querySelector('#b-settings').click();
-  await wait(500);
+  await panelDrawn();
   await open('Game');
   await open('Export data');
   await wait(600);
@@ -2041,7 +2061,7 @@ const MAKE_VIDEO_SHELL = (picture, prefs = {}, density = '', min = '') => `(asyn
 const VIDEO_ROWS = `(async () => {
   ${ROWS}
   document.querySelector('#b-settings').click();
-  await wait(500);
+  await panelDrawn();
   await open('Video');
   return rows().filter((r) => !r.cls.includes('back') && !r.cls.includes('sep')).map((r) => r.label);
 })()`;
@@ -2063,12 +2083,12 @@ checks['the Effects row of a canvas game opens Off and the four groups of effect
   const got = await chrome.evaluate(`(async () => {
     ${ROWS}
     document.querySelector('#b-settings').click();
-    await wait(500);
+    await panelDrawn();
     await open('Video');
     const row = [...document.querySelectorAll('#bar-panel .prow')].find((e) => e.querySelector('.rl').textContent.trim() === 'Effects');
     const value = row.querySelector('.rv').textContent.trim();
     row.click();
-    await wait(400);
+    await panelDrawn();
     const labels = () => [...document.querySelectorAll('#bar-panel .prow')].filter((e) => !e.classList.contains('back')).map((e) => e.querySelector('.rl').textContent.trim());
     const choices = labels();
     let text = document.querySelector('#bar-panel').textContent;
@@ -2090,7 +2110,7 @@ const EXPECT_ASK = (divisor) => `(() => { const f = document.getElementById('fra
 const CHOOSE = (...path) => `(async () => {
   ${ROWS}
   document.querySelector('#b-settings').click();
-  await wait(500);
+  await panelDrawn();
   await open('Video');
   for (const label of ${JSON.stringify(path)}) await open(label);
 })()`;
@@ -2126,7 +2146,7 @@ const PICK_SIZE = (value) => `(() => { const s = document.getElementById('pictur
 const VIDEO_VALUE = `(async () => {
   ${ROWS}
   document.querySelector('#b-settings').click();
-  await wait(500);
+  await panelDrawn();
   return rows().find((r) => r.label === 'Video').value;
 })()`;
 checks['the Video row of a canvas game shows its Scale, as the row of a game with a scaler shows the scaler, and its effect when there is one'] = async () => {
@@ -2192,7 +2212,7 @@ checks['the Scale list of the panel shows the resolutions, and choosing one of t
   const listed = await chrome.evaluate(`(async () => {
     ${ROWS}
     document.querySelector('#b-settings').click();
-    await wait(500);
+    await panelDrawn();
     await open('Video');
     const video = rows().find((r) => r.label === 'Scale').value;
     await open('Scale');
@@ -2247,7 +2267,7 @@ checks['a game with no Scale says nothing of it in the words of its Video row an
   const words = `(async () => {
     ${ROWS}
     document.querySelector('#b-settings').click();
-    await wait(500);
+    await panelDrawn();
     const video = [...document.querySelectorAll('#bar-panel .prow')].find((e) => e.querySelector('.rl').textContent.trim() === 'Video').dataset.help;
     await open('Video');
     await open('Effects');
@@ -2848,15 +2868,25 @@ checks['About Emupedia, the bar and the minimal bar have the standard logo, and 
   if (wrong.length) throw new Error(wrong.join('\n      '));
 };
 
-let failed = 0;
+let failed = 0, ran = 0;
+const record = {};
 try {
+  const unknown = [...(NAMES ?? [])].filter((name) => !(name in checks));
+  if (unknown.length) throw new Error(`there is no check named ${unknown.join(' | ')}`);
   for (const [name, run] of Object.entries(checks)) {
-    if (ONLY && !name.includes(ONLY)) continue;
-    try { await run(); console.log(`ok    ${name}`); } catch (e) { failed++; console.log(`FAIL  ${name}\n      ${e.message}`); }
+    if ((ONLY && !name.includes(ONLY)) || (NAMES && !NAMES.has(name))) continue;
+    const before = [...onPage], start = Date.now();
+    asked = new Set(); firstAsked = null; takeReads();
+    let ok = true;
+    ran++;
+    try { await run(); console.log(`ok    ${name}`); } catch (e) { ok = false; failed++; console.log(`FAIL  ${name}\n      ${e.message}`); }
+    // (a check that goes on with the page of the one before it has that page's files too)
+    record[name] = { ok, ms: Date.now() - start, files: [...new Set([...asked, ...takeReads(), ...(firstAsked === '/check.html' ? [] : before)])].sort() };
   }
 } finally {
   await chrome.close();
   await server.close();
+  if (RECORD) fs.writeFileSync(RECORD, JSON.stringify(record));
 }
-console.log(failed ? `${failed} failed` : `${Object.keys(checks).length} passed`);
+console.log(failed ? `${failed} failed` : `${ran} passed`);
 process.exit(failed ? 1 : 0);
