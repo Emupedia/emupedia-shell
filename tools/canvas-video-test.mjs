@@ -22,9 +22,10 @@ const tests = {
       if (!draws) assert.ok(!c.help.includes('At Full size'), c.value);
     }
   },
-  'no label or help talks of a scaler, a renderer or a GPU (a canvas game has none of them)': () => {
+  'the effects and a game without Scale say nothing of a scaler, a renderer or a GPU; a game with Scale has a Scaler, whose texts say nothing of renderers or a GPU (the player chooses none for it)': () => {
     for (const c of EFFECT_CHOICES) assert.ok(!/scaler|renderer|GPU/i.test(`${c.label} ${c.help}`), c.value);
-    assert.ok(!/scaler|renderer|GPU/i.test(canvasVideoModel({ picture: true })));
+    assert.ok(!/scaler|renderer|GPU/i.test(canvasVideoModel({ picture: false })));
+    assert.deepEqual(canvasVideoModel({ picture: true }).match(/[^.;">]*(?:renderer|GPU)[^.;"<]*/gi), null);
   },
   'a saved effect is itself when it is off or one of the 21, else off': () => {
     assert.equal(effectOf('crt'), 'crt');
@@ -100,25 +101,30 @@ const tests = {
   },
 };
 
-// the code a page downloads when a player first chooses a screen effect: display.js and what it imports, followed through the files like the packing of a game's page does
+// the code a page downloads when a player first chooses a screen effect: display.js and what it imports at once, followed through the files. What is behind an import() comes only when it is asked for
+// (`later`: those too, as the packing of a game's page follows them, so that they are there to be asked for)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const web = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'web');
-function closure(entry) {
+const AT_ONCE = /\b(?:import|export)\s*(?:[^'";]*?\bfrom\s*)?['"](\.{1,2}\/[^'"]+)['"]/g;
+const LATER = /\bimport\(\s*['"](\.{1,2}\/[^'"]+)['"]\s*\)/g;
+function closure(entry, { later = false } = {}) {
   const seen = new Set(), todo = [entry];
   while (todo.length) {
     const file = todo.pop();
     if (seen.has(file)) continue;
     seen.add(file);
     const text = fs.readFileSync(path.join(web, file), 'utf8');
-    for (const m of text.matchAll(/\b(?:import|export)\s*(?:[^'";]*?\bfrom\s*)?['"](\.{1,2}\/[^'"]+)['"]|\bimport\(\s*['"](\.{1,2}\/[^'"]+)['"]\s*\)/g)) todo.push(path.posix.normalize(path.posix.join(path.posix.dirname(file), m[1] ?? m[2])));
+    for (const pattern of later ? [AT_ONCE, LATER] : [AT_ONCE]) for (const m of text.matchAll(pattern)) todo.push(path.posix.normalize(path.posix.join(path.posix.dirname(file), m[1])));
   }
   return [...seen].sort();
 }
-tests['choosing a first effect downloads display.js, effect-shaders.js (with fsr-body.js and fxaa-body.js) and picture-size.js, and no scaler code (the WGSL of the effects is another file, for the WebGPU renderer)'] = () => {
-  assert.deepEqual(closure('display.js'), ['display.js', 'effect-shaders.js', 'fsr-body.js', 'fxaa-body.js', 'picture-size.js']);
-  assert.ok(!closure('effect-shaders.js').some((f) => /scaler|lq-table|hqx-table/.test(f)));
+tests['choosing a first effect downloads display.js, effect-shaders.js (with fsr-body.js and fxaa-body.js), fsr-shader.js (FSR 1 as a scaler) and picture-size.js; the other scalers\' code is asked for only when one is chosen'] = () => {
+  assert.deepEqual(closure('display.js'), ['display.js', 'effect-shaders.js', 'fsr-body.js', 'fsr-shader.js', 'fxaa-body.js', 'picture-size.js']);
+  const all = closure('display.js', { later: true });
+  for (const file of ['scaler-passes.js', 'scaler-runner.js', 'scaler-shaders.js']) assert.ok(all.includes(file), file);
+  assert.ok(!closure('effect-shaders.js', { later: true }).some((f) => /scaler|lq-table|hqx-table/.test(f)));
 };
 
 
