@@ -26,7 +26,7 @@ Cons:
 - `[skip ci]` in a commit message now skips publishing. Never put it on a commit that changes `docs/`.
 - Files and folders whose names start with a dot are not uploaded. Set `include-hidden-files: true` if the page fetches one.
 - No Jekyll processing. This changes nothing where `docs/.nojekyll` exists.
-- In a fork, turning workflows on also turns on upstream's ("The fork trap", below).
+- In a fork, the push that adds the workflow can start upstream's workflows ("The fork trap", below).
 
 The gain is small where a service worker keeps the site's files (those visitors download nothing again either way) or where almost every push changes `docs/`.
 
@@ -54,24 +54,29 @@ What GitHub showed on 2026-12-27 for the ports that had not made the change then
 | `emupedia-game-tyrian` | 284 files, 17 MB | `linux.yml`, `macos.yml`, `windows.yml` | all three |
 | `emupedia-game-future-cop-lapd` | 373 files, 34 MB | `build.yml`, `macos-app.yml` | none (tags, or by hand) |
 
-Their other dot files in `docs/` are `.gitattributes` and, in Tyrian, `.gitignore`, which the site does not need.
+Their other dot files in `docs/` are `.gitattributes` and, in Tyrian, `.gitignore`, which the site does not need. All of them but Quake II have made the change since.
 
 ## The fork trap
 
-GitHub keeps a fork's workflows off until someone enables them in its Actions tab, which is why upstream's files above have never run. If your new workflow is held the same way, enabling them releases upstream's too, and its builds then start on the next push.
+GitHub's documentation says a fork's workflows stay off until someone enables them in its Actions tab. Do not count on it. On 2026-12-27 neither Half-Life nor Tyrian had run any workflow but GitHub's Pages one, and on each the push that added `pages.yml`, and changed nothing else, ran upstream's `push`
+workflows at once. Half-Life's ends by deleting a release and creating it again.
 
-So: push `pages.yml` first. Then have the owner enable workflows, and before any other push turn off each of upstream's:
+So before the push, read each file in `.github/workflows`: what it does on a push, and whether that publishes or deletes anything. Right after the push, look for its runs (they take some seconds to show; GitHub's "pages build and deployment" is expected), cancel upstream's, and turn off each of upstream's files:
 
 ```bash
-gh workflow disable <file>.yml -R Emupedia/<repository>
+gh api "$R/actions/runs?head_sha=$(git rev-parse HEAD)" --jq '.workflow_runs[] | "\(.id) \(.name) \(.status)"'
+gh run cancel <id> -R Emupedia/<repository>                # each of upstream's runs
+gh workflow disable <file>.yml -R Emupedia/<repository>    # each of upstream's files, also one that did not run
 ```
+
+If `pages.yml` is not listed after the push, or running it by hand is refused, workflows are off for the fork: have the owner enable them, and turn off upstream's before any other push.
 
 Turning a workflow off holds for that file name on every branch. A new upstream workflow file that a rebase or a branch sync brings in starts out on: after one, look at `gh api $R/actions/workflows` again.
 
 ## Steps
 
 1. Add `.github/workflows/pages.yml` (below). If upstream already has a file of that name, use another name and another `concurrency` group.
-2. Commit it and push it by itself, with no change to `docs/`. GitHub's branch build deploys one last time; wait for it to finish.
+2. Commit it and push it by itself, with no change to `docs/`. In a fork, deal with upstream's runs at once ("The fork trap"). GitHub's branch build deploys one last time; wait for it to finish.
 3. `gh api $R/actions/workflows` should now list `active .github/workflows/pages.yml`. If it does not, or step 5 is refused, see "The fork trap".
 4. Change the source (needs admin rights on the repository; the owner can also do it in Settings, Pages, Source):
 
