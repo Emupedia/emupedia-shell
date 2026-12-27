@@ -140,6 +140,29 @@ tests['the Renderer is a select that cannot be changed, with the name of what dr
   assert.match(html, /<select id="renderer" aria-label="Renderer" disabled data-readonly="true">/);
   assert.deepEqual(optionsOf(select(html, 'renderer')), [['renderer', 'WebGL 2 &lt;test&gt;']]);        // (the name is text: nothing in it is HTML)
 };
+tests['a game that has more than one renderer gets a select that can be changed, with its choices and their help; what is picked is kept and said to the game'] = () => {
+  const choices = [{ value: 'webgl2', label: 'WebGL 2', help: 'The graphics card.' }, { value: 'soft', label: 'Software', help: 'The processor.' }];
+  const html = canvasVideoModel({ picture: true, renderer: { choices, dflt: 'webgl2', set() {} } });
+  assert.match(html, /<select id="renderer" aria-label="Renderer">/);
+  assert.deepEqual(optionsOf(select(html, 'renderer')), [['webgl2', 'WebGL 2'], ['soft', 'Software']]);
+  assert.ok(html.includes('<option value="soft" data-help="The processor.">Software</option>'));
+  const bind = (kept) => {
+    const said = [], stored = [], listeners = {};
+    const control = { value: '', addEventListener: (type, run) => { listeners[type] = run; } };
+    const element = () => ({ addEventListener() {}, classList: { toggle() {} }, style: { setProperty() {} }, ownerDocument: { addEventListener() {} } });
+    const core = { el: { frame: element(), renderer: control }, prefs: { get: (name, dflt) => (name === 'renderer' && kept !== undefined ? kept : dflt), set: (...pair) => stored.push(pair) }, toast() {}, toggle() {} };
+    bindCanvasVideo(core, { picture: { size() {}, renderer: { choices, dflt: 'webgl2', set: (value) => said.push(value) } }, load: () => new Promise(() => {}) });
+    return { control, said, stored, pick: (value) => { control.value = value; listeners.change(); } };
+  };
+  assert.equal(bind().control.value, 'webgl2');
+  assert.equal(bind('soft').control.value, 'soft');
+  assert.equal(bind('direct3d').control.value, 'webgl2'); // (something else that was kept is the default)
+  const one = bind('webgl2');
+  assert.deepEqual(one.said, []); // (nothing is said to the game by showing it)
+  one.pick('soft');
+  assert.deepEqual(one.stored, [['renderer', 'soft']]);
+  assert.deepEqual(one.said, ['soft']);
+};
 tests['the Frame rate is a select of the choices that a game gives, each with its help, and the default is the one chosen'] = () => {
   assert.equal(count(canvasVideoModel({ picture: true }), 'id="smooth"'), 0);
   const choices = [{ value: '0', label: 'Display rate', help: 'As fast as your screen.' }, { value: '60', label: '60 fps', help: 'Sixty a second at most.' }, { value: '30', label: '30 fps', help: 'Thirty.' }];
