@@ -48,14 +48,21 @@ void main() {
 }
 
 /** Makes the renderer for `canvas`, or returns null when the browser has no such context.  version: 1 (WebGL) or 2 (WebGL2). */
-export function createGLRenderer(canvas, version, { onLost } = {}) {
+export function createGLRenderer(canvas, version, { onLost, onRestored } = {}) {
   const es3 = version === 2;
   const gl = canvas.getContext(es3 ? 'webgl2' : 'webgl', {
     alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false, powerPreference: 'high-performance',
   });
   if (!gl) return null;
   let lost = false;
-  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; if (onLost) onLost(); });
+  // (once each: after a context comes back a new renderer is made on the same canvas, with listeners of its own)
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();                                            // (the browser may give the context back then)
+    lost = true;
+    canvas.dataset.lost = '1';                                     // (until it does, this canvas is of no use: video.js)
+    canvas.addEventListener('webglcontextrestored', () => { delete canvas.dataset.lost; onRestored?.(); }, { once: true });
+    if (onLost) onLost();
+  }, { once: true });
 
   const runner = createScalerRunner(gl, es3);
   const { program, makeTex, makeFloatTex, setLinear, upload, runScaler, fbo, floatTargets } = runner;

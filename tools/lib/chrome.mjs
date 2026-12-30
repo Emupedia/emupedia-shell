@@ -127,6 +127,17 @@ export async function launchChrome({ port = 9333, profile, headless = 'new', arg
       return result.result.value;
     },
     async navigate(url) { await send('Page.navigate', { url }); },
+    /** Ends this Chrome's graphics process, as a driver reset that takes it down does: its pages lose their WebGL contexts and what their 2D canvases showed.  Both say so, and come
+     *  back empty.  (The command is the browser's, not the page's.  A Chrome that is to live through several needs --disable-gpu-process-crash-limit.) */
+    async crashGpu() {
+      const { webSocketDebuggerUrl } = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
+      const browser = new WebSocket(webSocketDebuggerUrl);
+      await new Promise((resolve) => browser.addEventListener('open', resolve, { once: true }));
+      const answered = new Promise((resolve) => browser.addEventListener('message', resolve, { once: true }));
+      browser.send(JSON.stringify({ id: 1, method: 'Browser.crashGpuProcess' }));
+      await Promise.race([answered, sleep(2000)]);
+      browser.close();
+    },
     /** Polls an expression until it is truthy; throws after timeoutMs. */
     async waitFor(expression, timeoutMs = 30000, what = expression) {
       const end = Date.now() + timeoutMs;

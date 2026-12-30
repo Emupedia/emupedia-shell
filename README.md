@@ -326,6 +326,15 @@ Performance mode row. A page that has an effect, a Scaler or the filler on is al
 in a row while the game runs and the tab is shown. The offer is made once for the browser (`<id>.performancehint`) and never turns the mode on. The cost on one machine (an older NVIDIA laptop GPU, 1440x1080 canvas): the copy and the cheapest effect (Grey) take about 0.3 ms of the card
 a frame, FSR 1 about 0.6 ms and CRT about 0.9 ms (timer queries on the display's own context); the filler costs more, as a second video of the canvas with a blur over it.
 
+**A lost WebGL context** (a graphics driver reset, sleep, too many contexts on a page; Chrome's console says `CONTEXT_LOST_WEBGL`). The shell brings back what it draws itself, and turns no saved
+choice off for it. The 320x200 picture goes on with the next renderer (WebGL 2, then WebGL, then the 2D canvas) and returns to the one in use when the browser gives a context back; a lost WebGPU
+device is asked for again after 2 seconds, and left alone if it is lost once more within 30 seconds. The screen effects and the scaler of a game with its own canvas step aside until their context
+returns; a context that stays lost is replaced by a new one when an effect or a scaler is chosen again. **A game's own canvas is the game's to bring back:** call `preventDefault()` on
+`webglcontextlost` and make the textures, buffers and programs again on `webglcontextrestored` (or restart the renderer), or, where the engine cannot, stop and say so with `shell.showEnd` (its
+message lies over anything a page has put over the picture, and it lets a captured mouse go). While a context is lost every compile and link answers no: ask `isContextLost()` before taking that
+for a fault of the shader. To try it:
+`canvas.getContext('webgl2').getExtension('WEBGL_lose_context')` gives `loseContext()` and `restoreContext()`.
+
 **The SDL kit** (`web/sdl/`, used by `sdl: true`, taken from the Half-Life 1 page) makes three things right that an Emscripten and SDL2 game gets wrong in a browser:
 - `audio.js`: the game's `ScriptProcessorNode` is made to ask the browser for buffers of 2048 frames and the game gets the two 1024-frame pieces it asked for, so a page that is busy for
   up to twice as long no longer leaves holes in the sound; the game's output goes through a `GainNode`, which is what the master volume and mute set.

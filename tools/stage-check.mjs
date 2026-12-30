@@ -37,7 +37,7 @@ const server = await serveFolder(root, 0, { '/check.html': PAGE }, (url) => {
   firstAsked ??= url;
   if (url === '/check.html') onPage = new Set(); else { onPage.add(url.slice(1)); asked.add(url.slice(1)); }
 });
-const chrome = await launchChrome({ port: 9400 + Math.floor(Math.random() * 90), args: process.argv.includes('--gl') && process.platform === 'win32' ? ['--use-angle=gl'] : [] });
+const chrome = await launchChrome({ port: 9400 + Math.floor(Math.random() * 90), args: ['--disable-gpu-process-crash-limit', '--disable-domain-blocking-for-3d-apis', ...(process.argv.includes('--gl') && process.platform === 'win32' ? ['--use-angle=gl'] : [])] });
 // a page that has had a real click asks before it is left (the shell's "Ask before closing"): accept, or the next navigation never ends
 chrome.onEvent((event) => { if (event.method === 'Page.javascriptDialogOpening') chrome.send('Page.handleJavaScriptDialog', { accept: true }).catch(() => {}); });
 const fresh = async () => { await chrome.navigate(`${server.url}check.html`); await chrome.waitFor(`document.readyState === 'complete' && !!document.querySelector('main')`, 10000, 'the page'); };
@@ -935,8 +935,8 @@ checks['the frame counter of a game with its own canvas counts the pictures the 
     return chrome.evaluate(`({ shown: parseInt(document.getElementById('fps').textContent, 10), ticks: window.__ticks, drawn: window.__drawn })`);
   };
   const all = await run(1), third = await run(3);
-  const rate = all.ticks / 3.5;                                                     // (ticks of the browser a second, about, as the page ran)
-  if (!(all.shown > rate * 0.7) || !(third.shown > rate * 0.2 && third.shown < rate * 0.5)) throw new Error(`every tick: ${JSON.stringify(all)}, every third: ${JSON.stringify(third)}, about ${rate.toFixed(0)} ticks a second`);
+  const rate = (r) => r.ticks / 3.5;                                                // (ticks of the browser a second, about, as that run's page ran: a busy machine does not hold it still)
+  if (!(all.shown > rate(all) * 0.7) || !(third.shown > rate(third) * 0.2 && third.shown < rate(third) * 0.5)) throw new Error(`every tick: ${JSON.stringify(all)}, every third: ${JSON.stringify(third)}, about ${rate(all).toFixed(0)} and ${rate(third).toFixed(0)} ticks a second`);
 };
 checks['a game that has drawn nothing yet shows no frame rate to speak of, and the counter does not break when its canvas has no context'] = async () => {
   await fresh();
@@ -2639,6 +2639,188 @@ checks['a lost display context comes back with the effect'] = async () => {
   const got = await chrome.evaluate(`({ px: ${DISPLAY_PIXELS}, problems: window.__problems, errors: window.__errors, hidden: document.querySelector('#frame canvas.display').hidden, cls: ${HAS_EFFECT} })`);
   if (!lost.hidden || lost.cls || got.hidden || !got.cls || !isGrey(got.px.left) || !isGrey(got.px.right) || got.problems.length || got.errors.length) throw new Error(`while lost ${JSON.stringify(lost)}, after ${JSON.stringify(got)}`);
 };
+const LOSE_DISPLAY = `document.querySelector('#frame canvas.display').getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()`;
+const displayDrawn = async () => {
+  await fresh();
+  await chrome.evaluate(SYNTH(640, 480));
+  await chrome.evaluate(`window.__display.show('grayscale')`);
+  await chrome.waitFor(`window.__display.copies >= 1`, 15000, 'the first copy');
+};
+checks['a display context lost before the browser says so turns no effect off'] = async () => {
+  await displayDrawn();
+  // (the event kept from the display, as between the loss and the browser's word of it; an effect whose program is not made yet is then asked for)
+  await chrome.evaluate(`(() => { document.addEventListener('webglcontextlost', (e) => { e.preventDefault(); e.stopPropagation(); }, true); ${LOSE_DISPLAY}; window.__display.show('crt'); })()`);
+  await sleep(400);
+  const got = await chrome.evaluate(`({ problems: window.__problems, errors: window.__errors })`);
+  if (got.problems.length || got.errors.length) throw new Error(JSON.stringify(got));
+};
+checks['a display context that does not come back is made anew when an effect is chosen'] = async () => {
+  await displayDrawn();
+  await chrome.evaluate(LOSE_DISPLAY);
+  await sleep(300);
+  await chrome.evaluate(`window.__display.show('grayscale')`);
+  await sleep(600);
+  const got = await chrome.evaluate(`({ px: ${DISPLAY_PIXELS}, canvases: document.querySelectorAll('#frame canvas.display').length, hidden: document.querySelector('#frame canvas.display').hidden, cls: ${HAS_EFFECT}, problems: window.__problems, errors: window.__errors })`);
+  if (got.canvases !== 1 || got.hidden || !got.cls || !isGrey(got.px.left) || got.problems.length || got.errors.length) throw new Error(JSON.stringify(got));
+};
+checks['a display taken away hears no more of its context'] = async () => {
+  await displayDrawn();
+  await chrome.evaluate(`window.__display.destroy()`);
+  await sleep(300);
+  const got = await chrome.evaluate(`({ errors: window.__errors, canvases: document.querySelectorAll('#frame canvas.display').length })`);
+  if (got.errors.length || got.canvases) throw new Error(JSON.stringify(got));
+};
+checks['a game that loses its own context leaves the effect on, which goes on when the game draws again'] = async () => {
+  await displayDrawn();
+  await chrome.evaluate(`(() => { const g = document.getElementById('g'); g.addEventListener('webglcontextlost', (e) => e.preventDefault()); window.__lose = g.getContext('webgl2').getExtension('WEBGL_lose_context'); window.__lose.loseContext(); })()`);
+  await sleep(300);
+  await chrome.evaluate(`window.__lose.restoreContext()`);
+  await sleep(600);
+  const got = await chrome.evaluate(`({ px: ${DISPLAY_PIXELS}, cls: ${HAS_EFFECT}, problems: window.__problems, errors: window.__errors })`);
+  if (!got.cls || !isGrey(got.px.left) || !isGrey(got.px.right) || got.problems.length || got.errors.length) throw new Error(JSON.stringify(got));
+};
+
+// The 320x200 picture's renderers, with a module that holds one picture: the left half palette index 1 (red), the right half 2 (blue).
+const MAKE_320 = (renderer) => `(async () => {
+  localStorage.clear();
+  localStorage.setItem('t.renderer.pick', '${renderer}');
+  localStorage.setItem('t.scaling', 'pixel');
+  const HEAPU8 = new Uint8Array(16 + 64000 + 768);
+  for (let i = 0; i < 64000; i++) HEAPU8[16 + i] = i % 320 < 160 ? 1 : 2;
+  HEAPU8.set([63, 0, 0, 0, 0, 63], 16 + 64000 + 3);
+  const { createShell } = await import('/web/shell.js');
+  const shell = createShell({ id: 't', stage: { label: 'G', model: '', about: '' }, bar: {}, steering: {}, touch: {} });
+  shell.show();
+  shell.video.attach({ HEAPU8, _wasm_get_fb: () => 16, _wasm_get_pal: () => 16 + 64000 });
+  window.__shell = shell;
+  window.__toasts = [];
+  new MutationObserver(() => window.__toasts.push(shell.el.toast.textContent)).observe(shell.el.toast, { childList: true });
+})()`;
+const KIND = `(window.__shell.video.renderer?.kind ?? 'canvas2d')`;
+const inKind = (kind, when = '') => chrome.waitFor(`${KIND} === '${kind}'`, 15000, `the ${kind} renderer${when}`);
+const CONTEXT_OF = (kind) => `document.querySelector('#frame canvas.gl-screen[data-renderer="${kind}"]').getContext('${kind}').getExtension('WEBGL_lose_context')`;
+const CHOOSE_RENDERER = (name) => `(() => { const s = window.__shell.el.renderer; s.value = '${name}'; s.dispatchEvent(new Event('change')); })()`;
+// the renderer in use, the canvases that show, the colour it drew a quarter across, and the player's choice as it is kept
+const PICTURE_NOW = `(() => {
+  window.__shell.video.redraw();
+  const r = window.__shell.video.renderer;
+  const out = { kind: r?.kind ?? 'canvas2d', pick: localStorage.getItem('t.renderer.pick'), shown: [...document.querySelectorAll('#frame canvas.gl-screen')].filter((c) => c.style.display !== 'none').map((c) => c.dataset.renderer), px: null };
+  if (r) { const a = new Uint8Array(4), gl = r.canvas.getContext(r.kind); gl.readPixels(r.canvas.width >> 2, r.canvas.height >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, a); out.px = [...a.slice(0, 3)]; }
+  return out;
+})()`;
+const isRed = (p) => !!p && p[0] > 200 && p[1] < 60 && p[2] < 60;
+const lost320 = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_320('webgl2'));
+  await inKind('webgl2');
+  await chrome.evaluate(`(() => { window.__lose = ${CONTEXT_OF('webgl2')}; window.__toasts.length = 0; window.__lose.loseContext(); })()`);
+  await inKind('webgl');
+};
+checks['a 320x200 renderer that loses its context is left, and taken back when the context returns'] = async () => {
+  await lost320();
+  const meanwhile = await chrome.evaluate(PICTURE_NOW);
+  await chrome.evaluate(`window.__lose.restoreContext()`);
+  await inKind('webgl2', ' to come back with its context');
+  const after = await chrome.evaluate(PICTURE_NOW);
+  const toasts = await chrome.evaluate(`window.__toasts`);
+  if (meanwhile.pick !== 'webgl2' || !isRed(meanwhile.px) || after.pick !== 'webgl2' || !isRed(after.px) || after.shown.join() !== 'webgl2') throw new Error(JSON.stringify({ meanwhile, after }));
+  if (!toasts.some((t) => /WebGL 2 was lost/.test(t)) || !toasts.some((t) => /WebGL 2 is back/.test(t))) throw new Error(`the player was told ${JSON.stringify(toasts)}`);
+};
+checks['a 320x200 renderer whose context stays lost can be chosen again'] = async () => {
+  await lost320();
+  await chrome.evaluate(CHOOSE_RENDERER('webgl2'));
+  await sleep(500);
+  const got = await chrome.evaluate(PICTURE_NOW);
+  if (got.kind !== 'webgl2' || !isRed(got.px)) throw new Error(JSON.stringify(got));
+};
+checks['a renderer chosen after a loss stays when the lost context returns'] = async () => {
+  await lost320();
+  await chrome.evaluate(CHOOSE_RENDERER('canvas2d'));
+  await inKind('canvas2d');
+  await chrome.evaluate(`window.__lose.restoreContext()`);
+  await sleep(600);
+  const got = await chrome.evaluate(PICTURE_NOW);
+  if (got.kind !== 'canvas2d' || got.pick !== 'canvas2d' || got.shown.length) throw new Error(JSON.stringify(got));
+};
+checks['the loss of a 320x200 renderer that is not in use changes nothing and says nothing'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_320('webgl2'));
+  await inKind('webgl2');
+  await chrome.evaluate(`window.__lose = ${CONTEXT_OF('webgl2')}`);
+  await chrome.evaluate(CHOOSE_RENDERER('webgl'));
+  await inKind('webgl');
+  await sleep(200);
+  await chrome.evaluate(`(() => { window.__toasts.length = 0; window.__warned = []; const was = console.warn; console.warn = (...a) => { window.__warned.push(a.join(' ')); was(...a); }; window.__lose.loseContext(); })()`);
+  await sleep(500);
+  const got = await chrome.evaluate(`({ toasts: window.__toasts, warned: window.__warned, kind: ${KIND} })`);
+  if (got.kind !== 'webgl' || got.toasts.length || got.warned.some((t) => /using/.test(t))) throw new Error(JSON.stringify(got));
+};
+checks['a 320x200 renderer lost again and again is said to be lost once each time'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_320('webgl2'));
+  await inKind('webgl2');
+  await chrome.evaluate(`(() => { window.__warned = []; const was = console.warn; console.warn = (...a) => { window.__warned.push(a.join(' ')); was(...a); }; window.__lose = ${CONTEXT_OF('webgl2')}; })()`);
+  for (let i = 0; i < 3; i++) {
+    await chrome.evaluate(`window.__lose.loseContext()`);
+    await inKind('webgl');
+    await chrome.evaluate(`window.__lose.restoreContext()`);
+    await inKind('webgl2', ' to come back with its context');
+  }
+  const said = await chrome.evaluate(`window.__warned.filter((t) => t.includes('the webgl2 renderer lost')).length`);
+  if (said !== 3) throw new Error(`three losses were said ${said} times`);
+};
+checks['the frame rate of a game that has stopped is no longer shown'] = async () => {
+  const READOUT = `document.getElementById('fps').textContent + document.getElementById('stats').textContent`;
+  const left = {};
+  for (const [kind, make] of [['its own canvas', MAKE_SHELL(false)], ['320x200', MAKE_320('canvas2d')]]) {
+    await fresh();
+    await chrome.evaluate(make);
+    if (kind === '320x200') await chrome.evaluate(`(() => { window.__shell.core.running = true; window.__shell.video.start(); })()`);
+    await chrome.waitFor(`/fps/.test(document.getElementById('fps').textContent)`, 15000, `a frame rate (${kind})`);
+    await chrome.evaluate(`window.__shell.stop()`);
+    await sleep(1200);
+    left[kind] = await chrome.evaluate(READOUT);
+  }
+  if (Object.values(left).some(Boolean)) throw new Error(`still shown: ${JSON.stringify(left)}`);
+};
+// A WebGPU that stands in for the card's (the Chrome of these checks may have none): every call gives another stand-in, and the device is lost when the check says so.
+const FAKE_GPU = `(() => {
+  const any = () => new Proxy(function () {}, { get: (t, k) => (k === 'then' ? undefined : k === Symbol.toPrimitive ? () => 4096 : k in t ? t[k] : (t[k] = any())), apply: () => any() });
+  window.__devices = [];
+  const adapter = { limits: any(), features: new Set(), requestDevice: async () => {
+    let lose;
+    const known = { lost: new Promise((r) => { lose = r; }) };
+    window.__devices.push({ lose: () => lose({ reason: 'unknown' }) });
+    return new Proxy(known, { get: (t, k) => (k === 'then' ? undefined : k in t ? t[k] : (t[k] = any())) });
+  } };
+  Object.defineProperty(navigator, 'gpu', { configurable: true, value: { requestAdapter: async () => adapter, getPreferredCanvasFormat: () => 'bgra8unorm' } });
+  for (const name of ['GPUTextureUsage', 'GPUBufferUsage', 'GPUShaderStage', 'GPUMapMode']) window[name] ??= any();
+  const was = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return kind === 'webgpu' ? any() : was.call(this, kind, ...rest); };
+})()`;
+const lostGpu = async () => {
+  await fresh();
+  await chrome.evaluate(FAKE_GPU);
+  await chrome.evaluate(MAKE_320('webgpu'));
+  await inKind('webgpu');
+  await chrome.evaluate(`window.__devices.at(-1).lose()`);
+  await inKind('webgl2');
+};
+checks['a WebGPU renderer whose device is lost is left, and made again'] = async () => {
+  await lostGpu();
+  await inKind('webgpu', ' to be made again');
+  const got = await chrome.evaluate(`({ devices: window.__devices.length, pick: localStorage.getItem('t.renderer.pick') })`);
+  if (got.devices !== 2 || got.pick !== 'webgpu') throw new Error(JSON.stringify(got));
+};
+checks['a WebGPU device that is lost again at once is not asked for a third time'] = async () => {
+  await lostGpu();
+  await inKind('webgpu', ' to be made again');
+  await chrome.evaluate(`window.__devices.at(-1).lose()`);
+  await inKind('webgl2');
+  await sleep(3000);
+  const got = await chrome.evaluate(`({ devices: window.__devices.length, kind: ${KIND} })`);
+  if (got.devices !== 2 || got.kind !== 'webgl2') throw new Error(JSON.stringify(got));
+};
 checks['the display canvas shows only once it has drawn: the game\'s canvas is not covered by black while the effect compiles'] = async () => {
   await fresh();
   await chrome.evaluate(SYNTH(640, 480));
@@ -2866,6 +3048,80 @@ checks['About Emupedia, the bar and the minimal bar have the standard logo, and 
   await fresh();
   const wrong = days.map(([when, file], n) => (got[n].file !== file || !got[n].loaded || got[n].bar !== file || got[n].mini !== file || !got[n].barLoaded ? `${when}: ${JSON.stringify(got[n])}, expected ${file} in About, the bar and the minimal bar` : '')).filter(Boolean);
   if (wrong.length) throw new Error(wrong.join('\n      '));
+};
+
+checks['a display context lost in the middle of a compile turns no effect off'] = async () => {
+  await displayDrawn();
+  await chrome.evaluate(`(() => {
+    const gl = document.querySelector('#frame canvas.display').getContext('webgl2'), lose = gl.getExtension('WEBGL_lose_context'), was = gl.compileShader.bind(gl);
+    gl.compileShader = (shader) => { gl.compileShader = was; lose.loseContext(); was(shader); };
+    window.__display.show('crt');
+  })()`);
+  await sleep(400);
+  const got = await chrome.evaluate(`({ problems: window.__problems, errors: window.__errors })`);
+  if (got.problems.length || got.errors.length) throw new Error(JSON.stringify(got));
+};
+checks['the message of a game that has ended is over whatever the page has put over the picture'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_SHELL(false));
+  const got = await chrome.evaluate(`(() => {
+    const layer = document.createElement('div');
+    layer.style.cssText = 'position: absolute; inset: 0; z-index: 12; background: green';          // (a movie, or a layer of touch controls)
+    document.getElementById('frame').append(layer);
+    window.__shell.showEnd('Graphics lost', 'Restart to play on.');
+    const r = document.getElementById('overlay').getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 3);
+    return { onTop: !!at.closest('#overlay'), found: at.id || at.tagName };
+  })()`);
+  if (!got.onTop) throw new Error(`under ${got.found}`);
+};
+checks['a game that has ended lets go of a captured mouse, so that Restart can be clicked'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_SHELL(false));
+  const got = await chrome.evaluate(`(() => {
+    let exits = 0;
+    Object.defineProperty(document, 'pointerLockElement', { configurable: true, get: () => document.getElementById('g') });
+    document.exitPointerLock = () => { exits++; };
+    window.__shell.showEnd('Game ended', '');
+    return exits;
+  })()`);
+  if (got !== 1) throw new Error(`the pointer was let go ${got} times`);
+};
+
+// The last ones: they end the graphics process of this Chrome, as a driver reset can, and every WebGL context and 2D picture of the page is lost with it.
+// (a picture of the check's own, on the card, says when the process is back: not every canvas of the page has one to lose)
+const crashed = async () => {
+  await chrome.evaluate(`(() => { window.__back = 0; const c = window.__witness = document.createElement('canvas'); c.width = c.height = 512; c.getContext('2d').fillRect(0, 0, 512, 512); c.addEventListener('contextrestored', () => window.__back++); })()`);
+  await chrome.crashGpu();
+  await chrome.waitFor(`window.__back > 0`, 30000, 'the graphics process to come back');
+  await sleep(1000);
+};
+checks['a 320x200 picture on the 2D canvas, and its scanlines, are drawn again after the graphics process crashes'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_320('canvas2d'));
+  await chrome.evaluate(`window.__shell.video.redraw()`);
+  await sleep(500);
+  await crashed();                                     // (the picture is read only afterwards: a canvas that is read often is kept off the graphics card)
+  const got = await chrome.evaluate(`(() => {
+    const c = window.__shell.el.canvas, m = window.__shell.el.scanmask, rows = m.getContext('2d').getImageData(0, 0, 1, 2).data;
+    return { picture: [...c.getContext('2d').getImageData(c.width >> 2, c.height >> 1, 1, 1).data.slice(0, 3)], scanlines: [rows[3], rows[7]] };
+  })()`);
+  if (!isRed(got.picture) || got.scanlines.join() !== '255,255') throw new Error(JSON.stringify(got));
+};
+checks['a 320x200 renderer is taken back after the graphics process crashes'] = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_320('webgl2'));
+  await inKind('webgl2');
+  await crashed();
+  await inKind('webgl2', ' to come back after the crash');
+  const got = await chrome.evaluate(PICTURE_NOW);
+  if (!isRed(got.px) || got.pick !== 'webgl2' || got.shown.join() !== 'webgl2') throw new Error(JSON.stringify(got));
+};
+checks['a screen effect comes back after the graphics process crashes'] = async () => {
+  await displayDrawn();
+  await chrome.evaluate(`document.getElementById('g').addEventListener('webglcontextlost', (e) => e.preventDefault())`);          // (the game brings its own canvas back)
+  await crashed();
+  const got = await chrome.evaluate(`({ px: ${DISPLAY_PIXELS}, cls: ${HAS_EFFECT}, problems: window.__problems, errors: window.__errors })`);
+  if (!got.cls || !got.px || !isGrey(got.px.left) || !isGrey(got.px.right) || got.problems.length || got.errors.length) throw new Error(JSON.stringify(got));
 };
 
 let failed = 0, ran = 0;
