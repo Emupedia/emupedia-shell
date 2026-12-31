@@ -8,6 +8,7 @@
 // running it).  CHROME in the environment names another executable.  A Chrome with a window (headless: false) is started on a desktop object of its own on Windows
 // (start-on-desktop.ps1): it is not on the screen of the person running the check and cannot take their keyboard focus, which a window of Chrome that is kept in front does every few
 // seconds.  SHELL_CHECKS_SAME_DESKTOP=1 in the environment starts it on their desktop instead, to look at it.  It leaves nothing in the Temp folder (see NO_TEMP_LEFTOVERS).
+// No call waits for ever: one that Chrome has not answered after callLimitMs (five minutes) fails, and a dialog that the check leaves open for a second is answered.
 
 import { spawn, execSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -72,8 +73,9 @@ function startOnOwnDesktop(exe, args, desktop) {
 export const NO_TEMP_LEFTOVERS = ['--disable-extensions', '--disable-component-update', '--disable-background-networking'];
 export const CHROME_EXE = CHROME;
 
-/** Starts Chrome and connects to its page.  headless: 'new', 'old' or false for a window (on a desktop of its own on Windows, see above).  args are more Chrome switches. */
-export async function launchChrome({ port = 9333, profile, headless = 'new', args = [] } = {}) {
+/** Starts Chrome and connects to its page.  headless: 'new', 'old' or false for a window (on a desktop of its own on Windows, see above).  args are more Chrome switches.
+ *  callLimitMs: how long a call may wait for its answer (a check that waits longer than five minutes for one says so here). */
+export async function launchChrome({ port = 9333, profile, headless = 'new', args = [], callLimitMs = 5 * 60000 } = {}) {
   const dir = profile || fs.mkdtempSync(path.join(os.tmpdir(), 'shell-chrome-'));
   const chromeArgs = [
     ...(headless ? [`--headless=${headless}`] : []), `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, '--mute-audio',
@@ -96,21 +98,32 @@ export async function launchChrome({ port = 9333, profile, headless = 'new', arg
 
   const socket = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((resolve) => socket.addEventListener('open', resolve, { once: true }));
-  let counter = 0;
+  let counter = 0, closed = false, unanswered = null;
   const waiting = new Map(), logs = [], listeners = [];
   socket.addEventListener('message', (message) => {
     const data = JSON.parse(message.data);
     if (data.id && waiting.has(data.id)) {
-      const { ok, bad } = waiting.get(data.id);
+      const { ok, bad, limit } = waiting.get(data.id);
       waiting.delete(data.id);
+      clearTimeout(limit);
       if (data.error) bad(new Error(data.error.message)); else ok(data.result);
       return;
     }
+    // A dialog stops its page, and with it the call that raised it, until somebody answers.  A check that answers its own does so at once; one that is still open after a second is answered
+    // here: a page that asks before it is left is left, a confirm or a prompt is cancelled.
+    if (data.method === 'Page.javascriptDialogOpening') unanswered = setTimeout(() => send('Page.handleJavaScriptDialog', { accept: data.params.type === 'beforeunload' }).catch(() => {}), 1000);
+    if (data.method === 'Page.javascriptDialogClosed') clearTimeout(unanswered);
     if (data.method === 'Runtime.consoleAPICalled') logs.push(`${data.params.type}: ${data.params.args.map((a) => a.value ?? a.description ?? '').join(' ')}`);
     if (data.method === 'Runtime.exceptionThrown') logs.push(`exception: ${data.params.exceptionDetails.text} ${data.params.exceptionDetails.exception?.description ?? ''}`);
     for (const listener of listeners) listener(data);
   });
-  const send = (method, params = {}) => new Promise((ok, bad) => { const id = ++counter; waiting.set(id, { ok, bad }); socket.send(JSON.stringify({ id, method, params })); });
+  const send = (method, params = {}) => new Promise((ok, bad) => {
+    if (closed) return bad(new Error(`${method}: this Chrome was closed`));
+    const id = ++counter;
+    const limit = setTimeout(() => { waiting.delete(id); bad(new Error(`Chrome did not answer ${method} within ${callLimitMs / 1000} s`)); }, callLimitMs);
+    waiting.set(id, { ok, bad, limit });
+    socket.send(JSON.stringify({ id, method, params }));
+  });
 
   await send('Page.enable');
   await send('Runtime.enable');
@@ -150,6 +163,10 @@ export async function launchChrome({ port = 9333, profile, headless = 'new', arg
       }
     },
     async close() {
+      closed = true;
+      // (a timer that is left would keep the check's program running until it fires)
+      clearTimeout(unanswered);
+      for (const { limit } of waiting.values()) clearTimeout(limit);
       try { socket.close(); } catch { /* gone */ }
       try { execSync(`taskkill /PID ${process_.pid} /T /F`, { stdio: 'ignore' }); } catch { try { process_.kill(); } catch { /* gone */ } }
       if (!profile) {
