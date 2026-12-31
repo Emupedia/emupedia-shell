@@ -331,8 +331,8 @@ choice off for it. The 320x200 picture goes on with the next renderer (WebGL 2, 
 device is asked for again after 2 seconds, and left alone if it is lost once more within 30 seconds. The screen effects and the scaler of a game with its own canvas step aside until their context
 returns; a context that stays lost is replaced by a new one when an effect or a scaler is chosen again. **A game's own canvas is the game's to bring back:** call `preventDefault()` on
 `webglcontextlost` and make the textures, buffers and programs again on `webglcontextrestored` (or restart the renderer), or, where the engine cannot, stop and say so with `shell.showEnd` (its
-message lies over anything a page has put over the picture, and it lets a captured mouse go). While a context is lost every compile and link answers no: ask `isContextLost()` before taking that
-for a fault of the shader. To try it:
+message lies over anything a page has put over the picture, and it lets a captured mouse go). While a context is lost every compile and link answers no, and one can do so a few milliseconds before
+`isContextLost()` says yes: take that for a fault of the shader only when the context is still there a moment later, as the shell does (it waits a second). To try it:
 `canvas.getContext('webgl2').getExtension('WEBGL_lose_context')` gives `loseContext()` and `restoreContext()`.
 
 **The SDL kit** (`web/sdl/`, used by `sdl: true`, taken from the Half-Life 1 page) makes three things right that an Emscripten and SDL2 game gets wrong in a browser:

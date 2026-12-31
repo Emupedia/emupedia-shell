@@ -3061,6 +3061,77 @@ checks['a display context lost in the middle of a compile turns no effect off'] 
   const got = await chrome.evaluate(`({ problems: window.__problems, errors: window.__errors })`);
   if (got.problems.length || got.errors.length) throw new Error(JSON.stringify(got));
 };
+// The card's side knows that a context is going before the page does: a compile fails while isContextLost() still says no, and the event comes some milliseconds later (seen with a driver reset).
+// Here the next compile that is asked about fails so, and the context is taken away 5 ms later (__lose, so that it can be given back).
+const COMPILE_GOES = (gl) => `(() => {
+  const gl = ${gl}, lose = window.__lose = gl.getExtension('WEBGL_lose_context'), was = gl.getShaderParameter.bind(gl);
+  gl.getShaderParameter = (shader, name) => { if (name !== gl.COMPILE_STATUS) return was(shader, name); gl.getShaderParameter = was; setTimeout(() => lose.loseContext(), 5); return false; };
+})()`;
+// a compile that fails for good, as on a card that cannot do it
+const COMPILE_FAILS = (gl) => `(() => { const gl = ${gl}, was = gl.getShaderParameter.bind(gl); gl.getShaderParameter = (shader, name) => (name === gl.COMPILE_STATUS ? false : was(shader, name)); })()`;
+const DISPLAY_GL = `document.querySelector('#frame canvas.display').getContext('webgl2')`;
+const DISPLAY_SHOWS = `({ cls: ${HAS_EFFECT}, hidden: document.querySelector('#frame canvas.display').hidden })`;
+checks['a compile that fails before the display hears that its context is going turns no effect and no scaler off'] = async () => {
+  const failed = [];
+  for (const name of ['crt', 'epx']) {
+    await displayDrawn();
+    await chrome.evaluate(COMPILE_GOES(DISPLAY_GL));
+    await chrome.evaluate(`window.__display.show('${name}')`);
+    await chrome.waitFor(`${DISPLAY_GL}.isContextLost()`, 15000, `the loss (${name})`);
+    await sleep(300);
+    const before = await chrome.evaluate(`window.__display.copies`);
+    await chrome.evaluate(`window.__lose.restoreContext()`);
+    await sleep(1500);
+    const got = { ...await chrome.evaluate(DISPLAY_SHOWS), ...await chrome.evaluate(`({ problems: window.__problems, errors: window.__errors, drawn: window.__display.copies - ${before} })`) };
+    if (got.problems.length || got.errors.length || !got.drawn || !got.cls || got.hidden) failed.push(`${name}: ${JSON.stringify(got)}`);
+  }
+  if (failed.length) throw new Error(failed.join('; '));
+};
+checks['an effect that really does not compile is still said so, once, and the game shows meanwhile'] = async () => {
+  await displayDrawn();
+  await chrome.evaluate(COMPILE_FAILS(DISPLAY_GL));
+  await chrome.evaluate(`window.__display.show('crt')`);
+  await sleep(200);
+  const meanwhile = await chrome.evaluate(DISPLAY_SHOWS);
+  await chrome.waitFor(`window.__problems.length > 0`, 5000, 'the problem to be told');
+  await sleep(1500);
+  const problems = await chrome.evaluate(`window.__problems`);
+  if (meanwhile.cls || !meanwhile.hidden || problems.length !== 1 || !/does not work/.test(problems[0])) throw new Error(JSON.stringify({ meanwhile, problems }));
+};
+// a 320x200 renderer asked to draw by the check itself; what it throws, at once or later, is kept in __errors
+const renderer320 = async () => {
+  await fresh();
+  await chrome.evaluate(MAKE_320('webgl2'));
+  await inKind('webgl2');
+  await chrome.evaluate(`(() => { window.__errors = []; addEventListener('error', (e) => window.__errors.push(e.message)); window.__try = (run) => { try { run(); } catch (e) { window.__errors.push(e.message); } }; })()`);
+};
+const RENDERER_GL = `window.__shell.video.renderer.canvas.getContext('webgl2')`;
+const SCALED_FRAME = `window.__shell.video.renderer.draw({ cw: 640, ch: 400, algo: 'epx', scale: 2, top: 'src', smooth: false, draws: [{ mode: 0, tex: 'pic', dst: [0, 0, 640, 400], src: [0, 0, 1, 1] }], effect: null })`;
+const DEPIXELIZED = `window.__shell.video.renderer.depixelRender(new Uint32Array(64000), {}, 2)`;           // (its graph is read only once its program is made)
+// runs the scaler and the depixelizer on a renderer of its own each, after `lose` of the check, and tells what either threw
+const throwsNothing = async (script) => {
+  const thrown = {};
+  for (const [what, run] of [['the scaler', SCALED_FRAME], ['the depixelizer', DEPIXELIZED]]) {
+    await renderer320();
+    await chrome.evaluate(script(run));
+    await sleep(1500);
+    const errors = await chrome.evaluate(`window.__errors`);
+    if (errors.length) thrown[what] = errors;
+  }
+  if (Object.keys(thrown).length) throw new Error(JSON.stringify(thrown));
+};
+checks['a 320x200 renderer asked to draw before it hears that its context is lost throws nothing'] = async () => {
+  await throwsNothing((run) => `(() => { ${RENDERER_GL}.getExtension('WEBGL_lose_context').loseContext(); window.__try(() => ${run}); })()`);
+};
+checks['a compile that fails as a 320x200 context goes throws nothing'] = async () => {
+  await throwsNothing((run) => `(() => { ${COMPILE_GOES(RENDERER_GL)}; window.__try(() => ${run}); })()`);
+};
+checks['a scaler that really does not compile on a 320x200 renderer is still thrown'] = async () => {
+  await renderer320();
+  await chrome.evaluate(COMPILE_FAILS(RENDERER_GL));
+  await chrome.evaluate(`window.__try(() => ${SCALED_FRAME})`);
+  await chrome.waitFor(`window.__errors.some((message) => /shader:/.test(message))`, 5000, 'the failure to be thrown');
+};
 checks['the message of a game that has ended is over whatever the page has put over the picture'] = async () => {
   await fresh();
   await chrome.evaluate(MAKE_SHELL(false));
